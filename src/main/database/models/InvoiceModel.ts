@@ -1,0 +1,169 @@
+import { BaseModel } from '../BaseModel'
+import type { Invoice, CreateInvoiceInput, CompleteInvoiceInput } from '../../../shared/types'
+
+export class InvoiceModel extends BaseModel {
+  get tableName(): string {
+    return 'invoices'
+  }
+
+  createTable(): void {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        invoice_number TEXT NOT NULL UNIQUE,
+        shift_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        customer_id INTEGER,
+        subtotal REAL DEFAULT 0,
+        discount REAL DEFAULT 0,
+        total REAL DEFAULT 0,
+        status TEXT DEFAULT 'draft',
+        notes TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (shift_id) REFERENCES shifts(id),
+        FOREIGN KEY (user_id) REFERENCES users(id),
+        FOREIGN KEY (customer_id) REFERENCES customers(id)
+      )
+    `)
+
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_invoices_shift ON invoices(shift_id)
+    `)
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_invoices_customer ON invoices(customer_id)
+    `)
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(status)
+    `)
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_invoices_number ON invoices(invoice_number)
+    `)
+  }
+
+  findAll(): Invoice[] {
+    return this._rawQuery<Invoice>(`
+      SELECT * FROM invoices ORDER BY created_at DESC
+    `)
+  }
+
+  findById(id: number): Invoice | undefined {
+    return this._rawQueryOne<Invoice>(`
+      SELECT * FROM invoices WHERE id = ?
+    `, [id])
+  }
+
+  findByNumber(invoiceNumber: string): Invoice | undefined {
+    return this._rawQueryOne<Invoice>(`
+      SELECT * FROM invoices WHERE invoice_number = ?
+    `, [invoiceNumber])
+  }
+
+  findByShift(shiftId: number): Invoice[] {
+    return this._rawQuery<Invoice>(`
+      SELECT * FROM invoices WHERE shift_id = ? ORDER BY created_at
+    `, [shiftId])
+  }
+
+  findCompletedByShift(shiftId: number): Invoice[] {
+    return this._rawQuery<Invoice>(`
+      SELECT * FROM invoices
+      WHERE shift_id = ? AND status = 'completed'
+      ORDER BY created_at
+    `, [shiftId])
+  }
+
+  findVoidedByShift(shiftId: number): Invoice[] {
+    return this._rawQuery<Invoice>(`
+      SELECT * FROM invoices
+      WHERE shift_id = ? AND status = 'voided'
+      ORDER BY created_at
+    `, [shiftId])
+  }
+
+  search(query: string): Invoice[] {
+    return this._rawQuery<Invoice>(`
+      SELECT * FROM invoices
+      WHERE invoice_number LIKE ? OR notes LIKE ?
+      ORDER BY created_at DESC
+      LIMIT 50
+    `, [`%${query}%`, `%${query}%`])
+  }
+
+  getNextInvoiceNumber(): string {
+    const year = new Date().getFullYear()
+    const result = this._rawQueryOne<{ count: number }>(`
+      SELECT COUNT(*) as count FROM invoices WHERE invoice_number LIKE ?
+    `, [`INV-${year}-%`])
+
+    const count = (result?.count ?? 0) + 1
+    return `INV-${year}-${String(count).padStart(6, '0')}`
+  }
+
+  create(data: CreateInvoiceInput): { id: number; invoice_number: string } {
+    const invoice_number = this.getNextInvoiceNumber()
+    const id = this._insert({
+      ...data,
+      invoice_number,
+      subtotal: 0,
+      discount: 0,
+      total: 0,
+      status: 'draft',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    })
+    return { id, invoice_number }
+  }
+
+  complete(invoiceId: number, totals: CompleteInvoiceInput): void {
+    this._update(invoiceId, {
+      ...totals,
+      status: 'completed',
+      updated_at: new Date().toISOString()
+    })
+  }
+
+  void(invoiceId: number, reason?: string): void {
+    this._update(invoiceId, {
+      status: 'voided',
+      notes: reason ?? '',
+      updated_at: new Date().toISOString()
+    })
+  }
+
+  updateById(id: number, data: Partial<Invoice>): void {
+    this._update(id, {
+      ...data,
+      updated_at: new Date().toISOString()
+    })
+  }
+
+  getShiftTotals(shiftId: number): {
+    total_invoices: number
+    total_subtotal: number
+    total_discount: number
+    total_sales: number
+  } {
+    const result = this._rawQueryOne<{
+      count: number
+      subtotal: number
+      discount: number
+      total: number
+    }>(`
+      SELECT
+        COUNT(*) as count,
+        COALESCE(SUM(subtotal), 0) as subtotal,
+        COALESCE(SUM(discount), 0) as discount,
+        COALESCE(SUM(total), 0) as total
+      FROM invoices
+      WHERE shift_id = ? AND status = 'completed'
+    `, [shiftId])
+
+    return {
+      total_invoices: result?.count ?? 0,
+      total_subtotal: result?.subtotal ?? 0,
+      total_discount: result?.discount ?? 0,
+      total_sales: result?.total ?? 0
+    }
+  }
+}
