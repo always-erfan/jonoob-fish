@@ -150,12 +150,14 @@ export interface InvoicesApi {
   create(data: CreateInvoiceInput): Promise<ServiceResult<{ id: number; invoice_number: string }>>
   complete(data: CompleteInvoiceData): Promise<ServiceResult>
   void(data: VoidInvoiceData): Promise<ServiceResult>
-  getShiftTotals(shiftId: number): Promise<ServiceResult<{
-    total_invoices: number
-    total_subtotal: number
-    total_discount: number
-    total_sales: number
-  }>>
+  getShiftTotals(shiftId: number): Promise<
+    ServiceResult<{
+      total_invoices: number
+      total_subtotal: number
+      total_discount: number
+      total_sales: number
+    }>
+  >
   addItem(data: CreateInvoiceItemInput): Promise<ServiceResult<{ id: number }>>
   updateItem(itemId: number, data: Partial<InvoiceItem>): Promise<ServiceResult>
   removeItem(itemId: number): Promise<ServiceResult>
@@ -169,45 +171,74 @@ export interface PaymentsApi {
   getByCustomer(customerId: number): Promise<ServiceResult<Payment[]>>
   getByBankCard(bankCardId: number): Promise<ServiceResult<Payment[]>>
   deleteByInvoice(invoiceId: number): Promise<ServiceResult>
-  getTotalByMethod(method: string, startDate?: string, endDate?: string): Promise<ServiceResult<{ total: number }>>
-  getTotalByBankCard(bankCardId: number, startDate?: string, endDate?: string): Promise<ServiceResult<{ total: number }>>
+  getTotalByMethod(
+    method: string,
+    startDate?: string,
+    endDate?: string
+  ): Promise<ServiceResult<{ total: number }>>
+  getTotalByBankCard(
+    bankCardId: number,
+    startDate?: string,
+    endDate?: string
+  ): Promise<ServiceResult<{ total: number }>>
 }
 
 export interface InventoryMovementsApi {
   getAll(): Promise<ServiceResult<InventoryMovement[]>>
   getByProduct(productId: number): Promise<ServiceResult<InventoryMovement[]>>
   getByType(type: string): Promise<ServiceResult<InventoryMovement[]>>
-  getNetMovement(productId: number, startDate?: string, endDate?: string): Promise<ServiceResult<{ net: number }>>
-  getProductMovementsSummary(productId: number): Promise<ServiceResult<{
-    total_in: number
-    total_out: number
-    net: number
-  }>>
+  getNetMovement(
+    productId: number,
+    startDate?: string,
+    endDate?: string
+  ): Promise<ServiceResult<{ net: number }>>
+  getProductMovementsSummary(productId: number): Promise<
+    ServiceResult<{
+      total_in: number
+      total_out: number
+      net: number
+    }>
+  >
 }
-
-
 
 export interface ReportsApi {
   generateShiftReport(input: GenerateShiftReportInput): Promise<ServiceResult<ShiftReport>>
-  getDailySummary(date: string): Promise<ServiceResult<{
-    total_sales: number
-    total_invoices: number
-    total_cash: number
-    total_card: number
-    total_credit: number
-    total_expenses: number
-  }>>
-  getSalesByDateRange(startDate: string, endDate: string): Promise<ServiceResult<Array<{
-    date: string
-    total_sales: number
-    total_invoices: number
-  }>>>
-  getTopSellingProducts(startDate?: string, endDate?: string, limit?: number): Promise<ServiceResult<Array<{
-    product_id: number
-    product_name: string
-    total_quantity: number
-    total_sales: number
-  }>>>
+  getDailySummary(date: string): Promise<
+    ServiceResult<{
+      total_sales: number
+      total_invoices: number
+      total_cash: number
+      total_card: number
+      total_credit: number
+      total_expenses: number
+    }>
+  >
+  getSalesByDateRange(
+    startDate: string,
+    endDate: string
+  ): Promise<
+    ServiceResult<
+      Array<{
+        date: string
+        total_sales: number
+        total_invoices: number
+      }>
+    >
+  >
+  getTopSellingProducts(
+    startDate?: string,
+    endDate?: string,
+    limit?: number
+  ): Promise<
+    ServiceResult<
+      Array<{
+        product_id: number
+        product_name: string
+        total_quantity: number
+        total_sales: number
+      }>
+    >
+  >
 }
 
 export interface ScaleApi {
@@ -251,8 +282,22 @@ export interface BackupInfo {
 }
 
 export interface SettingsApi {
-  getAll(): Promise<ServiceResult<Array<{ id: number; key: string; value: string; description?: string; updated_at?: string }>>>
-  getByKey(key: string): Promise<ServiceResult<{ id: number; key: string; value: string; description?: string; updated_at?: string }>>
+  getAll(): Promise<
+    ServiceResult<
+      Array<{ id: number; key: string; value: string; description?: string; updated_at?: string }>
+    >
+  >
+  getByKey(
+    key: string
+  ): Promise<
+    ServiceResult<{
+      id: number
+      key: string
+      value: string
+      description?: string
+      updated_at?: string
+    }>
+  >
   get(key: string, defaultValue?: string): Promise<string>
   set(key: string, value: string, description?: string): Promise<ServiceResult>
   getStoreSettings(): Promise<ServiceResult<StoreSettings>>
@@ -269,7 +314,6 @@ export interface BackupApi {
   getDir(): Promise<ServiceResult<{ path: string }>>
   export(exportPath: string): Promise<ServiceResult<BackupInfo>>
 }
-
 
 declare global {
   interface Window {

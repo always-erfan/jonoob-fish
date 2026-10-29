@@ -15,7 +15,9 @@ export const registerReportHandlers = (): void => {
     reportService.getSalesByDateRange(startDate, endDate)
   )
 
-  ipcMain.handle('reports:getTopSellingProducts', (_event, startDate?: string, endDate?: string, limit?: number) =>
-    reportService.getTopSellingProducts(startDate, endDate, limit)
+  ipcMain.handle(
+    'reports:getTopSellingProducts',
+    (_event, startDate?: string, endDate?: string, limit?: number) =>
+      reportService.getTopSellingProducts(startDate, endDate, limit)
   )
 }

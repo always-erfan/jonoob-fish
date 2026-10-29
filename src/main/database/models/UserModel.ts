@@ -41,15 +41,21 @@ export class UserModel extends BaseModel {
   }
 
   findById(id: number): User | undefined {
-    return this._rawQueryOne<User>(`
+    return this._rawQueryOne<User>(
+      `
       SELECT * FROM users WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByUsername(username: string): User | undefined {
-    return this._rawQueryOne<User>(`
+    return this._rawQueryOne<User>(
+      `
       SELECT * FROM users WHERE username = ? AND active = 1
-    `, [username])
+    `,
+      [username]
+    )
   }
 
   create(data: CreateUserInput): number {

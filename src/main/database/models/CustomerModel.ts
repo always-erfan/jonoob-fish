@@ -42,23 +42,32 @@ export class CustomerModel extends BaseModel {
   }
 
   findById(id: number): Customer | undefined {
-    return this._rawQueryOne<Customer>(`
+    return this._rawQueryOne<Customer>(
+      `
       SELECT * FROM customers WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByPhone(phone: string): Customer | undefined {
-    return this._rawQueryOne<Customer>(`
+    return this._rawQueryOne<Customer>(
+      `
       SELECT * FROM customers WHERE phone = ? AND active = 1
-    `, [phone])
+    `,
+      [phone]
+    )
   }
 
   search(query: string): Customer[] {
-    return this._rawQuery<Customer>(`
+    return this._rawQuery<Customer>(
+      `
       SELECT * FROM customers
       WHERE active = 1 AND (name LIKE ? OR phone LIKE ?)
       ORDER BY name
-    `, [`%${query}%`, `%${query}%`])
+    `,
+      [`%${query}%`, `%${query}%`]
+    )
   }
 
   findDebtors(): Customer[] {
@@ -85,19 +94,25 @@ export class CustomerModel extends BaseModel {
   }
 
   updateCredit(customerId: number, amount: number): void {
-    this._rawExecute(`
+    this._rawExecute(
+      `
       UPDATE customers
       SET credit = credit + ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `, [amount, customerId])
+    `,
+      [amount, customerId]
+    )
   }
 
   settleCredit(customerId: number): void {
-    this._rawExecute(`
+    this._rawExecute(
+      `
       UPDATE customers
       SET credit = 0, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `, [customerId])
+    `,
+      [customerId]
+    )
   }
 
   deactivate(id: number): void {

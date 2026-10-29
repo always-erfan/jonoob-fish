@@ -31,9 +31,12 @@ export class CategoryModel extends BaseModel {
   }
 
   findById(id: number): Category | undefined {
-    return this._rawQueryOne<Category>(`
+    return this._rawQueryOne<Category>(
+      `
       SELECT * FROM categories WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   create(data: CreateCategoryInput): number {

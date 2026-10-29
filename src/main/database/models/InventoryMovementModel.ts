@@ -39,25 +39,34 @@ export class InventoryMovementModel extends BaseModel {
   }
 
   findById(id: number): InventoryMovement | undefined {
-    return this._rawQueryOne<InventoryMovement>(`
+    return this._rawQueryOne<InventoryMovement>(
+      `
       SELECT * FROM inventory_movements WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByProduct(productId: number): InventoryMovement[] {
-    return this._rawQuery<InventoryMovement>(`
+    return this._rawQuery<InventoryMovement>(
+      `
       SELECT * FROM inventory_movements
       WHERE product_id = ?
       ORDER BY created_at DESC
-    `, [productId])
+    `,
+      [productId]
+    )
   }
 
   findByType(type: string): InventoryMovement[] {
-    return this._rawQuery<InventoryMovement>(`
+    return this._rawQuery<InventoryMovement>(
+      `
       SELECT * FROM inventory_movements
       WHERE type = ?
       ORDER BY created_at DESC
-    `, [type])
+    `,
+      [type]
+    )
   }
 
   create(data: CreateInventoryMovementInput): number {
@@ -93,14 +102,17 @@ export class InventoryMovementModel extends BaseModel {
       total_in: number
       total_out: number
       net: number
-    }>(`
+    }>(
+      `
       SELECT
         COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END), 0) as total_in,
         COALESCE(SUM(CASE WHEN quantity < 0 THEN ABS(quantity) ELSE 0 END), 0) as total_out,
         COALESCE(SUM(quantity), 0) as net
       FROM inventory_movements
       WHERE product_id = ?
-    `, [productId])
+    `,
+      [productId]
+    )
 
     return {
       total_in: result?.total_in ?? 0,

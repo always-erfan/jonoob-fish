@@ -48,53 +48,74 @@ export class InvoiceModel extends BaseModel {
   }
 
   findById(id: number): Invoice | undefined {
-    return this._rawQueryOne<Invoice>(`
+    return this._rawQueryOne<Invoice>(
+      `
       SELECT * FROM invoices WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByNumber(invoiceNumber: string): Invoice | undefined {
-    return this._rawQueryOne<Invoice>(`
+    return this._rawQueryOne<Invoice>(
+      `
       SELECT * FROM invoices WHERE invoice_number = ?
-    `, [invoiceNumber])
+    `,
+      [invoiceNumber]
+    )
   }
 
   findByShift(shiftId: number): Invoice[] {
-    return this._rawQuery<Invoice>(`
+    return this._rawQuery<Invoice>(
+      `
       SELECT * FROM invoices WHERE shift_id = ? ORDER BY created_at
-    `, [shiftId])
+    `,
+      [shiftId]
+    )
   }
 
   findCompletedByShift(shiftId: number): Invoice[] {
-    return this._rawQuery<Invoice>(`
+    return this._rawQuery<Invoice>(
+      `
       SELECT * FROM invoices
       WHERE shift_id = ? AND status = 'completed'
       ORDER BY created_at
-    `, [shiftId])
+    `,
+      [shiftId]
+    )
   }
 
   findVoidedByShift(shiftId: number): Invoice[] {
-    return this._rawQuery<Invoice>(`
+    return this._rawQuery<Invoice>(
+      `
       SELECT * FROM invoices
       WHERE shift_id = ? AND status = 'voided'
       ORDER BY created_at
-    `, [shiftId])
+    `,
+      [shiftId]
+    )
   }
 
   search(query: string): Invoice[] {
-    return this._rawQuery<Invoice>(`
+    return this._rawQuery<Invoice>(
+      `
       SELECT * FROM invoices
       WHERE invoice_number LIKE ? OR notes LIKE ?
       ORDER BY created_at DESC
       LIMIT 50
-    `, [`%${query}%`, `%${query}%`])
+    `,
+      [`%${query}%`, `%${query}%`]
+    )
   }
 
   getNextInvoiceNumber(): string {
     const year = new Date().getFullYear()
-    const result = this._rawQueryOne<{ count: number }>(`
+    const result = this._rawQueryOne<{ count: number }>(
+      `
       SELECT COUNT(*) as count FROM invoices WHERE invoice_number LIKE ?
-    `, [`INV-${year}-%`])
+    `,
+      [`INV-${year}-%`]
+    )
 
     const count = (result?.count ?? 0) + 1
     return `INV-${year}-${String(count).padStart(6, '0')}`
@@ -149,7 +170,8 @@ export class InvoiceModel extends BaseModel {
       subtotal: number
       discount: number
       total: number
-    }>(`
+    }>(
+      `
       SELECT
         COUNT(*) as count,
         COALESCE(SUM(subtotal), 0) as subtotal,
@@ -157,7 +179,9 @@ export class InvoiceModel extends BaseModel {
         COALESCE(SUM(total), 0) as total
       FROM invoices
       WHERE shift_id = ? AND status = 'completed'
-    `, [shiftId])
+    `,
+      [shiftId]
+    )
 
     return {
       total_invoices: result?.count ?? 0,

@@ -82,7 +82,7 @@ export class RealScaleService implements IScaleService {
   onStatusChange(callback: (connected: boolean, error: string | null) => void): void {
     this.statusListeners.push(callback)
   }
-// @ts-ignore never used value
+  // @ts-ignore never used value
   private parseWeight(data: string): number | null {
     // TODO: Implement based on Mahak 16000A protocol
     // Common formats:
@@ -97,10 +97,10 @@ export class RealScaleService implements IScaleService {
   }
 
   private notifyWeightChange(): void {
-    this.weightListeners.forEach(cb => cb(this.currentWeight, this.stable))
+    this.weightListeners.forEach((cb) => cb(this.currentWeight, this.stable))
   }
 
   private notifyStatusChange(): void {
-    this.statusListeners.forEach(cb => cb(this.connected, this.error))
+    this.statusListeners.forEach((cb) => cb(this.connected, this.error))
   }
 }

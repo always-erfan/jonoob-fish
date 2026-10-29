@@ -13,9 +13,9 @@ describe('SettingModel', () => {
 
   it('should create and retrieve a setting', () => {
     settingModel.create({ key: 'store_name', value: 'ماهی جنوب' })
-    
+
     const result = settingModel.findByKey('store_name')
-    
+
     expect(result).toBeDefined()
     expect(result?.value).toBe('ماهی جنوب')
   })
@@ -23,7 +23,7 @@ describe('SettingModel', () => {
   it('should update an existing setting', () => {
     settingModel.create({ key: 'currency', value: 'تومان' })
     settingModel.updateByKey('currency', { value: 'ریال' })
-    
+
     const result = settingModel.findByKey('currency')
     expect(result?.value).toBe('ریال')
   })

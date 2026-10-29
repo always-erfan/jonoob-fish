@@ -1,6 +1,11 @@
 import { models } from '../database'
 import type { ServiceResult } from './service-result'
-import type { ShiftReport, GenerateShiftReportInput, Payment, ShiftReportBankCardSummary } from '../../shared/types'
+import type {
+  ShiftReport,
+  GenerateShiftReportInput,
+  Payment,
+  ShiftReportBankCardSummary
+} from '../../shared/types'
 
 export class ReportService {
   generateShiftReport(input: GenerateShiftReportInput): ServiceResult<ShiftReport> {
@@ -33,11 +38,11 @@ export class ReportService {
         allPayments.push(...payments)
       }
 
-      const cashPayments = allPayments.filter(p => p.method === 'cash')
-      const cardPayments = allPayments.filter(p => p.method === 'card')
-      const creditPayments = allPayments.filter(p => p.method === 'credit' || p.is_credit === 1)
-      const transferPayments = allPayments.filter(p => p.method === 'transfer')
-      const mixedPayments = allPayments.filter(p => p.method === 'mixed')
+      const cashPayments = allPayments.filter((p) => p.method === 'cash')
+      const cardPayments = allPayments.filter((p) => p.method === 'card')
+      const creditPayments = allPayments.filter((p) => p.method === 'credit' || p.is_credit === 1)
+      const transferPayments = allPayments.filter((p) => p.method === 'transfer')
+      const mixedPayments = allPayments.filter((p) => p.method === 'mixed')
 
       const cashTotal = cashPayments.reduce((sum, p) => sum + p.amount, 0)
       const cardTotal = cardPayments.reduce((sum, p) => sum + p.amount, 0)
@@ -47,11 +52,11 @@ export class ReportService {
 
       const totalReceived = cashTotal + cardTotal + transferTotal + mixedTotal
 
-      const bankCardSummary:ShiftReportBankCardSummary[] = []
+      const bankCardSummary: ShiftReportBankCardSummary[] = []
       const bankCards = models.bankCard!.findAllActive()
 
       for (const card of bankCards) {
-        const cardPayments = allPayments.filter(p => p.bank_card_id === card.id)
+        const cardPayments = allPayments.filter((p) => p.bank_card_id === card.id)
         if (cardPayments.length > 0) {
           const cardTotal = cardPayments.reduce((sum, p) => sum + p.amount, 0)
           bankCardSummary.push({
@@ -64,7 +69,7 @@ export class ReportService {
         }
       }
 
-      const creditSales = allPayments.filter(p => p.is_credit === 1)
+      const creditSales = allPayments.filter((p) => p.is_credit === 1)
       const totalCreditSales = creditSales.reduce((sum, p) => sum + p.amount, 0)
 
       const expenses = models.expense!.findByShift(input.shift_id)
@@ -178,7 +183,8 @@ export class ReportService {
           for (const payment of payments) {
             if (payment.method === 'cash') totalCash += payment.amount
             else if (payment.method === 'card') totalCard += payment.amount
-            else if (payment.method === 'credit' || payment.is_credit === 1) totalCredit += payment.amount
+            else if (payment.method === 'credit' || payment.is_credit === 1)
+              totalCredit += payment.amount
           }
         }
 
@@ -202,11 +208,16 @@ export class ReportService {
     }
   }
 
-  getSalesByDateRange(startDate: string, endDate: string): ServiceResult<Array<{
-    date: string
-    total_sales: number
-    total_invoices: number
-  }>> {
+  getSalesByDateRange(
+    startDate: string,
+    endDate: string
+  ): ServiceResult<
+    Array<{
+      date: string
+      total_sales: number
+      total_invoices: number
+    }>
+  > {
     try {
       // FIX: تایپ آرایه به صراحت مشخص شد
       const results: Array<{ date: string; total_sales: number; total_invoices: number }> = []
@@ -241,12 +252,18 @@ export class ReportService {
     }
   }
 
-  getTopSellingProducts(startDate?: string, endDate?: string, limit: number = 10): ServiceResult<Array<{
-    product_id: number
-    product_name: string
-    total_quantity: number
-    total_sales: number
-  }>> {
+  getTopSellingProducts(
+    startDate?: string,
+    endDate?: string,
+    limit: number = 10
+  ): ServiceResult<
+    Array<{
+      product_id: number
+      product_name: string
+      total_quantity: number
+      total_sales: number
+    }>
+  > {
     try {
       let sql = `
         SELECT
@@ -271,12 +288,12 @@ export class ReportService {
         LIMIT ?
       `
       params.push(limit)
-    // @ts-expect-error Untyped function calls may not accept type arguments.
-      const data = (models.invoiceItem as any)['_rawQuery']<{ 
+      // @ts-expect-error Untyped function calls may not accept type arguments.
+      const data = (models.invoiceItem as any)['_rawQuery']<{
         product_id: number
         product_name: string
         total_quantity: number
-        total_sales: number 
+        total_sales: number
       }>(sql, params)
 
       return { success: true, data }

@@ -18,9 +18,7 @@ export abstract class BaseModel {
   }
 
   protected _findById<T>(id: number): T | undefined {
-    return this.db
-      .prepare(`SELECT * FROM ${this.tableName} WHERE id = ?`)
-      .get(id) as T | undefined
+    return this.db.prepare(`SELECT * FROM ${this.tableName} WHERE id = ?`).get(id) as T | undefined
   }
 
   protected _insert(data: Record<string, any>): number {
@@ -43,9 +41,7 @@ export abstract class BaseModel {
     const setClause = keys.map((key) => `${key} = ?`).join(', ')
     const values = Object.values(data)
 
-    this.db
-      .prepare(`UPDATE ${this.tableName} SET ${setClause} WHERE id = ?`)
-      .run(...values, id)
+    this.db.prepare(`UPDATE ${this.tableName} SET ${setClause} WHERE id = ?`).run(...values, id)
   }
 
   protected _delete(id: number): void {
@@ -53,9 +49,9 @@ export abstract class BaseModel {
   }
 
   protected _count(): number {
-    const result = this.db
-      .prepare(`SELECT COUNT(*) as count FROM ${this.tableName}`)
-      .get() as { count: number }
+    const result = this.db.prepare(`SELECT COUNT(*) as count FROM ${this.tableName}`).get() as {
+      count: number
+    }
     return result.count
   }
 

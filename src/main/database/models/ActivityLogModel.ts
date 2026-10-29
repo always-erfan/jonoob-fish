@@ -37,33 +37,45 @@ export class ActivityLogModel extends BaseModel {
   }
 
   findAll(limit: number = 100): ActivityLog[] {
-    return this._rawQuery<ActivityLog>(`
+    return this._rawQuery<ActivityLog>(
+      `
       SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ?
-    `, [limit])
+    `,
+      [limit]
+    )
   }
 
   findById(id: number): ActivityLog | undefined {
-    return this._rawQueryOne<ActivityLog>(`
+    return this._rawQueryOne<ActivityLog>(
+      `
       SELECT * FROM activity_logs WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByUser(userId: number, limit: number = 100): ActivityLog[] {
-    return this._rawQuery<ActivityLog>(`
+    return this._rawQuery<ActivityLog>(
+      `
       SELECT * FROM activity_logs
       WHERE user_id = ?
       ORDER BY created_at DESC
       LIMIT ?
-    `, [userId, limit])
+    `,
+      [userId, limit]
+    )
   }
 
   findByShift(shiftId: number, limit: number = 100): ActivityLog[] {
-    return this._rawQuery<ActivityLog>(`
+    return this._rawQuery<ActivityLog>(
+      `
       SELECT * FROM activity_logs
       WHERE shift_id = ?
       ORDER BY created_at DESC
       LIMIT ?
-    `, [shiftId, limit])
+    `,
+      [shiftId, limit]
+    )
   }
 
   create(data: CreateActivityLogInput): number {

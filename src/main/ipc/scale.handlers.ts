@@ -63,7 +63,6 @@
 //   })
 // }
 
-
 // src/main/ipc/scale.handlers.ts (آپدیت)
 
 import { ipcMain, BrowserWindow } from 'electron'

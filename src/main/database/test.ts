@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import path from 'path'
 import os from 'os'
-import fs from "fs"
+import fs from 'fs'
 import { UserModel } from './models/UserModel'
 import { CategoryModel } from './models/CategoryModel'
 import { ProductModel } from './models/ProductModel'
@@ -497,8 +497,7 @@ try {
   section('13. Second Invoice (Void Test)')
   // ----------------------------------------
 
-  const { id: invId2, 
-     } = invoice.create({
+  const { id: invId2 } = invoice.create({
     shift_id: shiftId1,
     user_id: userId2,
     //  @ts-expect-error siktir
@@ -540,7 +539,6 @@ try {
 
   const movementSummary = inventoryMovement.getProductMovementsSummary(prodId1)
   assert(movementSummary.total_out === 1.25, 'Product 1 total out = 1.25')
-
 } catch (error) {
   console.error('\n❌ Test failed with error:', error)
   failCount++

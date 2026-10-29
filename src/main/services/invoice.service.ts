@@ -295,7 +295,7 @@ export class InvoiceService {
 
       // Reverse customer credit if applicable
       const payments = models.payment!.findByInvoice(data.invoice_id)
-      const creditPayment = payments.find(p => p.is_credit === 1)
+      const creditPayment = payments.find((p) => p.is_credit === 1)
       if (creditPayment && invoice.customer_id) {
         models.customer!.updateCredit(invoice.customer_id, -creditPayment.amount)
       }

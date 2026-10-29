@@ -32,9 +32,12 @@ export class SettingModel extends BaseModel {
   }
 
   findByKey(key: string): SettingData | undefined {
-    return this._rawQueryOne<SettingData>(`
+    return this._rawQueryOne<SettingData>(
+      `
       SELECT * FROM settings WHERE key = ?
-    `, [key])
+    `,
+      [key]
+    )
   }
 
   create(data: { key: string; value: string; description?: string }): number {

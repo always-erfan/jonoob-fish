@@ -58,7 +58,7 @@ export class SettingService {
       if (existing) {
         models.setting!.updateByKey(key, {
           value,
-          description: description ?? existing.description as string | undefined
+          description: description ?? (existing.description as string | undefined)
         })
       } else {
         models.setting!.create({ key, value, description })

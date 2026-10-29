@@ -144,10 +144,10 @@ export class SimulatorScaleService implements IScaleService {
 
   private notifyWeightChange(): void {
     const weight = this.getWeight()
-    this.weightListeners.forEach(cb => cb(weight, this.stable))
+    this.weightListeners.forEach((cb) => cb(weight, this.stable))
   }
 
   private notifyStatusChange(): void {
-    this.statusListeners.forEach(cb => cb(this.connected, this.error))
+    this.statusListeners.forEach((cb) => cb(this.connected, this.error))
   }
 }

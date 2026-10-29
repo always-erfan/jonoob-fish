@@ -42,12 +42,12 @@ export class ScaleService {
           stable,
           timestamp: Date.now()
         }
-        this.weightListeners.forEach(cb => cb(data))
+        this.weightListeners.forEach((cb) => cb(data))
       })
-// @ts-ignore never used value
+      // @ts-ignore never used value
       this.scale.onStatusChange((connected, error) => {
         const status = this.getStatus()
-        this.statusListeners.forEach(cb => cb(status))
+        this.statusListeners.forEach((cb) => cb(status))
       })
 
       // Connect

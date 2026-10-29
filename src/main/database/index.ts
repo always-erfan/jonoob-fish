@@ -66,7 +66,7 @@ export const initDatabase = (): void => {
   models.expense = new ExpenseModel(database)
   models.activityLog = new ActivityLogModel(database)
   models.setting = new SettingModel(database)
-  
+
   // Create tables in order (respecting foreign keys)
   models.user.createTable()
   models.category.createTable()
@@ -82,10 +82,10 @@ export const initDatabase = (): void => {
   models.activityLog.createTable()
   models.setting.createTable()
 
-    import('../services/setting.service').then(({ settingService }) => {
+  import('../services/setting.service').then(({ settingService }) => {
     settingService.initDefaults()
   })
-  
+
   console.log('Database initialized successfully')
 }
 

@@ -38,21 +38,30 @@ export class InvoiceItemModel extends BaseModel {
   }
 
   findById(id: number): InvoiceItem | undefined {
-    return this._rawQueryOne<InvoiceItem>(`
+    return this._rawQueryOne<InvoiceItem>(
+      `
       SELECT * FROM invoice_items WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByInvoice(invoiceId: number): InvoiceItem[] {
-    return this._rawQuery<InvoiceItem>(`
+    return this._rawQuery<InvoiceItem>(
+      `
       SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY id
-    `, [invoiceId])
+    `,
+      [invoiceId]
+    )
   }
 
   findByProduct(productId: number): InvoiceItem[] {
-    return this._rawQuery<InvoiceItem>(`
+    return this._rawQuery<InvoiceItem>(
+      `
       SELECT * FROM invoice_items WHERE product_id = ? ORDER BY created_at DESC
-    `, [productId])
+    `,
+      [productId]
+    )
   }
 
   create(data: CreateInvoiceItemInput): number {
@@ -71,26 +80,35 @@ export class InvoiceItemModel extends BaseModel {
   }
 
   deleteByInvoice(invoiceId: number): void {
-    this._rawExecute(`
+    this._rawExecute(
+      `
       DELETE FROM invoice_items WHERE invoice_id = ?
-    `, [invoiceId])
+    `,
+      [invoiceId]
+    )
   }
 
   getInvoiceTotal(invoiceId: number): number {
-    const result = this._rawQueryOne<{ total: number }>(`
+    const result = this._rawQueryOne<{ total: number }>(
+      `
       SELECT COALESCE(SUM(total), 0) as total
       FROM invoice_items
       WHERE invoice_id = ?
-    `, [invoiceId])
+    `,
+      [invoiceId]
+    )
     return result?.total ?? 0
   }
 
   getInvoiceItemCount(invoiceId: number): number {
-    const result = this._rawQueryOne<{ count: number }>(`
+    const result = this._rawQueryOne<{ count: number }>(
+      `
       SELECT COUNT(*) as count
       FROM invoice_items
       WHERE invoice_id = ?
-    `, [invoiceId])
+    `,
+      [invoiceId]
+    )
     return result?.count ?? 0
   }
 }

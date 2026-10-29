@@ -2,7 +2,7 @@ import { JSX } from 'react/jsx-runtime'
 import electronLogo from './assets/electron.svg'
 
 function App(): JSX.Element {
-  window.api.categories.getAll().then(r => console.log(r))
+  window.api.categories.getAll().then((r) => console.log(r))
   return (
     <>
       <img alt="logo" className="logo" src={electronLogo} />

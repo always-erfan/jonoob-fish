@@ -51,35 +51,50 @@ export class ProductModel extends BaseModel {
   }
 
   findById(id: number): Product | undefined {
-    return this._rawQueryOne<Product>(`
+    return this._rawQueryOne<Product>(
+      `
       SELECT * FROM products WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByCategory(categoryId: number): Product[] {
-    return this._rawQuery<Product>(`
+    return this._rawQuery<Product>(
+      `
       SELECT * FROM products WHERE category_id = ? AND active = 1 ORDER BY name
-    `, [categoryId])
+    `,
+      [categoryId]
+    )
   }
 
   findByBarcode(barcode: string): Product | undefined {
-    return this._rawQueryOne<Product>(`
+    return this._rawQueryOne<Product>(
+      `
       SELECT * FROM products WHERE barcode = ? AND active = 1
-    `, [barcode])
+    `,
+      [barcode]
+    )
   }
 
   findBySku(sku: string): Product | undefined {
-    return this._rawQueryOne<Product>(`
+    return this._rawQueryOne<Product>(
+      `
       SELECT * FROM products WHERE sku = ? AND active = 1
-    `, [sku])
+    `,
+      [sku]
+    )
   }
 
   search(query: string): Product[] {
-    return this._rawQuery<Product>(`
+    return this._rawQuery<Product>(
+      `
       SELECT * FROM products
       WHERE active = 1 AND (name LIKE ? OR barcode LIKE ? OR sku LIKE ?)
       ORDER BY name
-    `, [`%${query}%`, `%${query}%`, `%${query}%`])
+    `,
+      [`%${query}%`, `%${query}%`, `%${query}%`]
+    )
   }
 
   findLowStock(): Product[] {
@@ -124,11 +139,14 @@ export class ProductModel extends BaseModel {
   }
 
   updateStock(productId: number, quantity: number): void {
-    this._rawExecute(`
+    this._rawExecute(
+      `
       UPDATE products
       SET current_stock = current_stock + ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `, [quantity, productId])
+    `,
+      [quantity, productId]
+    )
   }
 
   reduceStock(productId: number, quantity: number): boolean {
@@ -141,11 +159,14 @@ export class ProductModel extends BaseModel {
   }
 
   setStock(productId: number, newStock: number): void {
-    this._rawExecute(`
+    this._rawExecute(
+      `
       UPDATE products
       SET current_stock = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `, [newStock, productId])
+    `,
+      [newStock, productId]
+    )
   }
 
   getStock(productId: number): number {

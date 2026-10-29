@@ -9,8 +9,10 @@ export const registerInventoryMovementHandlers = (): void => {
   ipcMain.handle('inventoryMovements:getByType', (_event, type: string) =>
     inventoryMovementService.getByType(type)
   )
-  ipcMain.handle('inventoryMovements:getNetMovement', (_event, productId: number, startDate?: string, endDate?: string) =>
-    inventoryMovementService.getNetMovement(productId, startDate, endDate)
+  ipcMain.handle(
+    'inventoryMovements:getNetMovement',
+    (_event, productId: number, startDate?: string, endDate?: string) =>
+      inventoryMovementService.getNetMovement(productId, startDate, endDate)
   )
   ipcMain.handle('inventoryMovements:getProductMovementsSummary', (_event, productId: number) =>
     inventoryMovementService.getProductMovementsSummary(productId)

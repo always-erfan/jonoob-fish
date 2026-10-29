@@ -36,15 +36,21 @@ export class ExpenseModel extends BaseModel {
   }
 
   findById(id: number): Expense | undefined {
-    return this._rawQueryOne<Expense>(`
+    return this._rawQueryOne<Expense>(
+      `
       SELECT * FROM expenses WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByShift(shiftId: number): Expense[] {
-    return this._rawQuery<Expense>(`
+    return this._rawQuery<Expense>(
+      `
       SELECT * FROM expenses WHERE shift_id = ? ORDER BY created_at
-    `, [shiftId])
+    `,
+      [shiftId]
+    )
   }
 
   create(data: CreateExpenseInput): number {
@@ -63,11 +69,14 @@ export class ExpenseModel extends BaseModel {
   }
 
   getTotalByShift(shiftId: number): number {
-    const result = this._rawQueryOne<{ total: number }>(`
+    const result = this._rawQueryOne<{ total: number }>(
+      `
       SELECT COALESCE(SUM(amount), 0) as total
       FROM expenses
       WHERE shift_id = ?
-    `, [shiftId])
+    `,
+      [shiftId]
+    )
     return result?.total ?? 0
   }
 }

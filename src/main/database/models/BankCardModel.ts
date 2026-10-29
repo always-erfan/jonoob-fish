@@ -36,15 +36,21 @@ export class BankCardModel extends BaseModel {
   }
 
   findById(id: number): BankCard | undefined {
-    return this._rawQueryOne<BankCard>(`
+    return this._rawQueryOne<BankCard>(
+      `
       SELECT * FROM bank_cards WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByCardNumber(cardNumber: string): BankCard | undefined {
-    return this._rawQueryOne<BankCard>(`
+    return this._rawQueryOne<BankCard>(
+      `
       SELECT * FROM bank_cards WHERE card_number = ? AND active = 1
-    `, [cardNumber])
+    `,
+      [cardNumber]
+    )
   }
 
   create(data: CreateBankCardInput): number {

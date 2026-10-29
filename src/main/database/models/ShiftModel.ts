@@ -39,9 +39,12 @@ export class ShiftModel extends BaseModel {
   }
 
   findById(id: number): Shift | undefined {
-    return this._rawQueryOne<Shift>(`
+    return this._rawQueryOne<Shift>(
+      `
       SELECT * FROM shifts WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findOpenShift(): Shift | undefined {
@@ -51,15 +54,21 @@ export class ShiftModel extends BaseModel {
   }
 
   findUserShifts(userId: number): Shift[] {
-    return this._rawQuery<Shift>(`
+    return this._rawQuery<Shift>(
+      `
       SELECT * FROM shifts WHERE user_id = ? ORDER BY start_time DESC
-    `, [userId])
+    `,
+      [userId]
+    )
   }
 
   findByDate(date: string): Shift[] {
-    return this._rawQuery<Shift>(`
+    return this._rawQuery<Shift>(
+      `
       SELECT * FROM shifts WHERE DATE(start_time) = ? ORDER BY start_time
-    `, [date])
+    `,
+      [date]
+    )
   }
 
   openShift(data: OpenShiftInput): number {

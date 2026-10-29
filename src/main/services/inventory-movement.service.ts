@@ -39,7 +39,11 @@ export class InventoryMovementService {
     }
   }
 
-  getNetMovement(productId: number, startDate?: string, endDate?: string): ServiceResult<{ net: number }> {
+  getNetMovement(
+    productId: number,
+    startDate?: string,
+    endDate?: string
+  ): ServiceResult<{ net: number }> {
     try {
       const net = models.inventoryMovement!.getNetMovement(productId, startDate, endDate)
       return { success: true, data: { net } }

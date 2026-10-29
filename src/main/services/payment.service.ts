@@ -57,7 +57,11 @@ export class PaymentService {
     }
   }
 
-  getTotalByMethod(method: string, startDate?: string, endDate?: string): ServiceResult<{ total: number }> {
+  getTotalByMethod(
+    method: string,
+    startDate?: string,
+    endDate?: string
+  ): ServiceResult<{ total: number }> {
     try {
       const total = models.payment!.getTotalByMethod(method, startDate, endDate)
       return { success: true, data: { total } }
@@ -66,7 +70,11 @@ export class PaymentService {
     }
   }
 
-  getTotalByBankCard(bankCardId: number, startDate?: string, endDate?: string): ServiceResult<{ total: number }> {
+  getTotalByBankCard(
+    bankCardId: number,
+    startDate?: string,
+    endDate?: string
+  ): ServiceResult<{ total: number }> {
     try {
       const total = models.payment!.getTotalByBankCard(bankCardId, startDate, endDate)
       return { success: true, data: { total } }

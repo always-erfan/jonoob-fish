@@ -47,27 +47,39 @@ export class PaymentModel extends BaseModel {
   }
 
   findById(id: number): Payment | undefined {
-    return this._rawQueryOne<Payment>(`
+    return this._rawQueryOne<Payment>(
+      `
       SELECT * FROM payments WHERE id = ?
-    `, [id])
+    `,
+      [id]
+    )
   }
 
   findByInvoice(invoiceId: number): Payment[] {
-    return this._rawQuery<Payment>(`
+    return this._rawQuery<Payment>(
+      `
       SELECT * FROM payments WHERE invoice_id = ? ORDER BY created_at
-    `, [invoiceId])
+    `,
+      [invoiceId]
+    )
   }
 
   findByCustomer(customerId: number): Payment[] {
-    return this._rawQuery<Payment>(`
+    return this._rawQuery<Payment>(
+      `
       SELECT * FROM payments WHERE customer_id = ? ORDER BY created_at DESC
-    `, [customerId])
+    `,
+      [customerId]
+    )
   }
 
   findByBankCard(bankCardId: number): Payment[] {
-    return this._rawQuery<Payment>(`
+    return this._rawQuery<Payment>(
+      `
       SELECT * FROM payments WHERE bank_card_id = ? ORDER BY created_at DESC
-    `, [bankCardId])
+    `,
+      [bankCardId]
+    )
   }
 
   create(data: CreatePaymentInput): number {
@@ -86,9 +98,12 @@ export class PaymentModel extends BaseModel {
   }
 
   deleteByInvoice(invoiceId: number): void {
-    this._rawExecute(`
+    this._rawExecute(
+      `
       DELETE FROM payments WHERE invoice_id = ?
-    `, [invoiceId])
+    `,
+      [invoiceId]
+    )
   }
 
   getTotalByMethod(method: string, startDate?: string, endDate?: string): number {
