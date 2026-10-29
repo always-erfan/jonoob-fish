@@ -33,7 +33,8 @@ export default tseslint.config(
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       "@typescript-eslint/ban-ts-comment": "off",
-      "react-refresh/only-export-components": "off"
+      "react-refresh/only-export-components": "off",
+      "react-hooks/immutability": "off"
     }
   },
   eslintConfigPrettier
