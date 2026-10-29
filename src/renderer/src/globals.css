@@ -131,41 +131,41 @@
    ============================================ */
 :root {
   --radius: 0.625rem;
-
+  
   --background: oklch(1 0 0);
   --foreground: oklch(0.15 0.01 10);
-
+  
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.15 0.01 10);
-
+  
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0.01 10);
-
+  
   --primary: oklch(0.55 0.22 25);
   --primary-foreground: oklch(0.98 0 0);
-
+  
   --secondary: oklch(0.96 0.005 10);
   --secondary-foreground: oklch(0.25 0.01 10);
-
+  
   --muted: oklch(0.95 0.005 10);
   --muted-foreground: oklch(0.55 0.01 10);
-
+  
   --accent: oklch(0.92 0.04 25);
   --accent-foreground: oklch(0.35 0.08 25);
-
+  
   --destructive: oklch(0.5 0.25 25);
   --destructive-foreground: oklch(0.98 0 0);
-
+  
   --border: oklch(0.92 0.005 10);
   --input: oklch(0.92 0.005 10);
   --ring: oklch(0.55 0.22 25);
-
+  
   --chart-1: oklch(0.55 0.22 25);
   --chart-2: oklch(0.65 0.18 45);
   --chart-3: oklch(0.7 0.15 65);
   --chart-4: oklch(0.6 0.2 15);
   --chart-5: oklch(0.75 0.12 35);
-
+  
   --sidebar: oklch(0.98 0.005 10);
   --sidebar-foreground: oklch(0.25 0.01 10);
   --sidebar-primary: oklch(0.55 0.22 25);
@@ -185,7 +185,7 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }
