@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
     Dialog,
     DialogContent,
@@ -8,14 +8,38 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
 import { useCartStore } from '@/stores/cartStore'
 import { invoiceService } from '@/services/invoice.service'
 import { shiftService } from '@/services/shift.service'
+import { CustomerSelect } from './CustomerSelect'
 import { toast } from 'sonner'
 import { logger } from '@/utils/logger'
-import { CreditCard, Banknote, User } from 'lucide-react'
+import {
+    CreditCard,
+    Banknote,
+    User,
+    Plus,
+    Trash2,
+    Landmark,
+} from 'lucide-react'
+import type { Customer, BankCard, PaymentMethod, CreatePaymentInput } from 'src/shared/types'
+
+interface PaymentRow {
+    id: string
+    method: PaymentMethod
+    amount: number
+    bank_card_id: number | null
+    trace_number: string
+}
 
 interface PaymentModalProps {
     isOpen: boolean
@@ -25,14 +49,78 @@ interface PaymentModalProps {
 
 export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps) {
     const { items, totalAmount } = useCartStore()
-    const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'credit'>('cash')
+    const [customer, setCustomer] = useState<Customer | null>(null)
+    const [showCustomerSelect, setShowCustomerSelect] = useState(false)
+    const [bankCards, setBankCards] = useState<BankCard[]>([])
+    const [payments, setPayments] = useState<PaymentRow[]>([
+        {
+            id: '1',
+            method: 'cash',
+            amount: 0,
+            bank_card_id: null,
+            trace_number: '',
+        },
+    ])
     const [isProcessing, setIsProcessing] = useState(false)
+
+    useEffect(() => {
+        loadBankCards()
+        // Set initial payment amount to total
+        setPayments([{
+            id: '1',
+            method: 'cash',
+            amount: totalAmount,
+            bank_card_id: null,
+            trace_number: '',
+        }])
+    }, [totalAmount])
+
+    const loadBankCards = async () => {
+        try {
+            const result = await window.api.bankCards.getAllActive()
+            if (result.success && result.data) {
+                setBankCards(result.data)
+            }
+        } catch (error) {
+            logger.error('Failed to load bank cards', error)
+        }
+    }
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('fa-IR').format(price)
     }
 
+    const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0)
+    const remainingAmount = totalAmount - totalPaid
+
+    const handleAddPayment = () => {
+        const newPayment: PaymentRow = {
+            id: Date.now().toString(),
+            method: 'cash',
+            amount: Math.max(0, remainingAmount),
+            bank_card_id: null,
+            trace_number: '',
+        }
+        setPayments([...payments, newPayment])
+    }
+
+    const handleRemovePayment = (id: string) => {
+        setPayments(payments.filter((p) => p.id !== id))
+    }
+
+    const handleUpdatePayment = (id: string, field: keyof PaymentRow, value: any) => {
+        setPayments(
+            payments.map((p) => (p.id === id ? { ...p, [field]: value } : p))
+        )
+    }
+
     const handleComplete = async () => {
+        // Validate payments
+        if (totalPaid !== totalAmount && remainingAmount > 0) {
+            toast.error(`مبلغ پرداختی (${formatPrice(totalPaid)}) با مبلغ کل (${formatPrice(totalAmount)}) مطابقت ندارد`)
+            return
+        }
+
         setIsProcessing(true)
 
         try {
@@ -48,7 +136,7 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
             const invoice = await invoiceService.create({
                 shift_id: shift.id!,
                 user_id: 1, // TODO: Get from auth store
-                customer_id: undefined, // TODO: Add customer selection
+                customer_id: customer?.id ?? undefined
             })
 
             if (!invoice) {
@@ -74,6 +162,17 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                 }
             }
 
+            // Prepare payments
+            const paymentInputs: CreatePaymentInput[] = payments.map((p) => ({
+                invoice_id: invoice.id,
+                amount: p.amount,
+                method: p.method,
+                bank_card_id: p.bank_card_id,
+                trace_number: p.trace_number || null,
+                is_credit: p.method === 'credit' ? 1 : 0,
+                customer_id: customer?.id ?? null,
+            }))
+
             // Complete invoice
             const completeSuccess = await invoiceService.complete({
                 invoice_id: invoice.id,
@@ -82,18 +181,13 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                     discount: 0,
                     total: totalAmount,
                 },
-                payments: [
-                    {
-                        invoice_id: invoice.id,
-                        amount: totalAmount,
-                        method: paymentMethod,
-                        is_credit: paymentMethod === 'credit' ? 1 : 0,
-                    },
-                ],
+                payments: paymentInputs,
+                customer_credit_amount: remainingAmount > 0 ? remainingAmount : 0,
             })
 
             if (completeSuccess) {
                 logger.success(`Invoice ${invoice.invoice_number} completed`)
+                toast.success(`فاکتور ${invoice.invoice_number} با موفقیت ثبت شد`)
                 onComplete()
             }
         } catch (error) {
@@ -105,63 +199,180 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
     }
 
     return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-md">
-                <DialogHeader>
-                    <DialogTitle>ثبت پرداخت</DialogTitle>
-                    <DialogDescription>
-                        روش پرداخت را انتخاب کنید و فاکتور را نهایی کنید
-                    </DialogDescription>
-                </DialogHeader>
+        <>
+            <Dialog open={isOpen} onOpenChange={onClose}>
+                <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>ثبت پرداخت</DialogTitle>
+                        <DialogDescription>
+                            روش‌های پرداخت را مشخص کنید و فاکتور را نهایی کنید
+                        </DialogDescription>
+                    </DialogHeader>
 
-                <div className="space-y-4 py-4">
-                    {/* Total Amount */}
-                    <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-                        <span className="font-medium">مبلغ کل:</span>
-                        <span className="text-2xl font-bold text-primary">{formatPrice(totalAmount)}</span>
+                    <div className="space-y-4 py-2">
+                        {/* Total Amount */}
+                        <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                            <span className="font-medium">مبلغ کل:</span>
+                            <span className="text-2xl font-bold text-primary">
+                                {formatPrice(totalAmount)}
+                            </span>
+                        </div>
+
+                        {/* Customer Selection */}
+                        <div className="flex items-center justify-between p-3 border rounded-lg">
+                            <div className="flex items-center gap-2">
+                                <User className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-sm">
+                                    {customer ? customer.name : 'بدون مشتری'}
+                                </span>
+                            </div>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowCustomerSelect(true)}
+                            >
+                                {customer ? 'تغییر' : 'انتخاب'}
+                            </Button>
+                        </div>
+
+                        {/* Payment Rows */}
+                        <div className="space-y-3">
+                            <Label>روش‌های پرداخت</Label>
+                            {payments.map((payment, index) => (
+                                <div key={payment.id} className="flex items-end gap-2 p-3 border rounded-lg">
+                                    <div className="flex-1 space-y-2">
+                                        <Label className="text-xs">روش</Label>
+                                        <Select
+                                            value={payment.method}
+                                            onValueChange={(value) =>
+                                                handleUpdatePayment(payment.id, 'method', value as PaymentMethod)
+                                            }
+                                        >
+                                            <SelectTrigger className="h-9">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="cash">
+                                                    <div className="flex items-center gap-2">
+                                                        <Banknote className="h-4 w-4" />
+                                                        نقدی
+                                                    </div>
+                                                </SelectItem>
+                                                <SelectItem value="card">
+                                                    <div className="flex items-center gap-2">
+                                                        <CreditCard className="h-4 w-4" />
+                                                        کارت بانکی
+                                                    </div>
+                                                </SelectItem>
+                                                <SelectItem value="credit">
+                                                    <div className="flex items-center gap-2">
+                                                        <User className="h-4 w-4" />
+                                                        نسیه
+                                                    </div>
+                                                </SelectItem>
+                                                <SelectItem value="transfer">
+                                                    <div className="flex items-center gap-2">
+                                                        <Landmark className="h-4 w-4" />
+                                                        انتقال وجه
+                                                    </div>
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    <div className="flex-1 space-y-2">
+                                        <Label className="text-xs">مبلغ</Label>
+                                        <Input
+                                            type="number"
+                                            value={payment.amount}
+                                            onChange={(e) =>
+                                                handleUpdatePayment(payment.id, 'amount', Number(e.target.value))
+                                            }
+                                            className="h-9"
+                                        />
+                                    </div>
+
+                                    {/* Bank Card Selection (only for card payments) */}
+                                    {payment.method === 'card' && (
+                                        <div className="flex-1 space-y-2">
+                                            <Label className="text-xs">کارت بانکی</Label>
+                                            <Select
+                                                value={payment.bank_card_id?.toString() || ''}
+                                                onValueChange={(value) =>
+                                                    handleUpdatePayment(payment.id, 'bank_card_id', Number(value))
+                                                }
+                                            >
+                                                <SelectTrigger className="h-9">
+                                                    <SelectValue placeholder="انتخاب کارت" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {bankCards.map((card) => (
+                                                        <SelectItem key={card.id} value={card.id!.toString()}>
+                                                            {card.bank_name} - {card.card_number.slice(-4)}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    )}
+
+                                    {payments.length > 1 && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-9 w-9 text-destructive"
+                                            onClick={() => handleRemovePayment(payment.id)}
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                    )}
+                                </div>
+                            ))}
+
+                            {/* Add Payment Button */}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                onClick={handleAddPayment}
+                            >
+                                <Plus className="ml-2 h-4 w-4" />
+                                افزودن روش پرداخت دیگر
+                            </Button>
+                        </div>
+
+                        {/* Payment Summary */}
+                        <div className="space-y-2 p-3 bg-muted rounded-lg">
+                            <div className="flex justify-between text-sm">
+                                <span>مجموع پرداختی:</span>
+                                <span className="font-medium">{formatPrice(totalPaid)}</span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                                <span>باقی‌مانده:</span>
+                                <span className={remainingAmount > 0 ? 'text-destructive font-bold' : 'text-green-600 font-bold'}>
+                                    {formatPrice(remainingAmount)}
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Payment Method */}
-                    <div className="space-y-2">
-                        <Label>روش پرداخت</Label>
-                        <RadioGroup
-                            value={paymentMethod}
-                            onValueChange={(value) => setPaymentMethod(value as any)}
-                        >
-                            <div className="flex items-center space-x-2 space-x-reverse">
-                                <RadioGroupItem value="cash" id="cash" />
-                                <Label htmlFor="cash" className="flex items-center gap-2 cursor-pointer">
-                                    <Banknote className="h-4 w-4" />
-                                    نقدی
-                                </Label>
-                            </div>
-                            <div className="flex items-center space-x-2 space-x-reverse">
-                                <RadioGroupItem value="card" id="card" />
-                                <Label htmlFor="card" className="flex items-center gap-2 cursor-pointer">
-                                    <CreditCard className="h-4 w-4" />
-                                    کارت بانکی
-                                </Label>
-                            </div>
-                            <div className="flex items-center space-x-2 space-x-reverse">
-                                <RadioGroupItem value="credit" id="credit" />
-                                <Label htmlFor="credit" className="flex items-center gap-2 cursor-pointer">
-                                    <User className="h-4 w-4" />
-                                    نسیه
-                                </Label>
-                            </div>
-                        </RadioGroup>
-                    </div>
-                </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={onClose} disabled={isProcessing}>
+                            انصراف
+                        </Button>
+                        <Button onClick={handleComplete} disabled={isProcessing}>
+                            {isProcessing ? 'در حال ثبت...' : 'ثبت نهایی فاکتور'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose} disabled={isProcessing}>
-                        انصراف
-                    </Button>
-                    <Button onClick={handleComplete} disabled={isProcessing}>
-                        {isProcessing ? 'در حال ثبت...' : 'ثبت فاکتور'}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            {/* Customer Select Dialog */}
+            <CustomerSelect
+                isOpen={showCustomerSelect}
+                onClose={() => setShowCustomerSelect(false)}
+                onSelect={setCustomer}
+            />
+        </>
     )
 }

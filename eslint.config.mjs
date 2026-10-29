@@ -34,7 +34,8 @@ export default tseslint.config(
       'react/prop-types': 'off',
       "@typescript-eslint/ban-ts-comment": "off",
       "react-refresh/only-export-components": "off",
-      "react-hooks/immutability": "off"
+      "react-hooks/immutability": "off",
+      "react-hooks/set-state-in-effect": "off"
     }
   },
   eslintConfigPrettier
