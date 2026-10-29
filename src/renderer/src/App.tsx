@@ -1,11 +1,26 @@
-import { Button } from "#components/ui/button"
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { DashboardPage } from '@/pages/dashboard/DashboardPage'
+import { POSPage } from '@/pages/pos/POSPage'
+import { ProductsPage } from '@/pages/products/ProductsPage'
+import { CustomersPage } from '@/pages/customers/CustomersPage'
+import { ReportsPage } from '@/pages/reports/ReportsPage'
+import { SettingsPage } from '@/pages/settings/SettingsPage'
 
 function App() {
-  window.api.categories.getAll().then((r) => console.log(r))
   return (
-    <>
-      <Button>hi</Button>
-    </>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<AppLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="pos" element={<POSPage />} />
+          <Route path="products" element={<ProductsPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
 
