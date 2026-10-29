@@ -1,6 +1,6 @@
 import { models } from '../database'
 import type { ServiceResult } from './service-result'
-import type { ShiftReport, GenerateShiftReportInput } from '../../shared/types'
+import type { ShiftReport, GenerateShiftReportInput, Payment, ShiftReportBankCardSummary } from '../../shared/types'
 
 export class ReportService {
   generateShiftReport(input: GenerateShiftReportInput): ServiceResult<ShiftReport> {
@@ -13,11 +13,9 @@ export class ReportService {
       const user = models.user!.findById(shift.user_id)
       const userName = user?.full_name ?? 'Unknown'
 
-      // Get completed invoices for this shift
       const completedInvoices = models.invoice!.findCompletedByShift(input.shift_id)
       const voidedInvoices = models.invoice!.findVoidedByShift(input.shift_id)
 
-      // Calculate sales summary
       let totalSubtotal = 0
       let totalDiscount = 0
       let totalNetSales = 0
@@ -28,14 +26,13 @@ export class ReportService {
         totalNetSales += invoice.total
       }
 
-      // Get all payments for completed invoices
-      const allPayments = []
+      // FIX: تایپ آرایه به صراحت مشخص شد
+      const allPayments: Payment[] = []
       for (const invoice of completedInvoices) {
         const payments = models.payment!.findByInvoice(invoice.id!)
         allPayments.push(...payments)
       }
 
-      // Calculate payment summary by method
       const cashPayments = allPayments.filter(p => p.method === 'cash')
       const cardPayments = allPayments.filter(p => p.method === 'card')
       const creditPayments = allPayments.filter(p => p.method === 'credit' || p.is_credit === 1)
@@ -50,8 +47,7 @@ export class ReportService {
 
       const totalReceived = cashTotal + cardTotal + transferTotal + mixedTotal
 
-      // Calculate bank card summary
-      const bankCardSummary = []
+      const bankCardSummary:ShiftReportBankCardSummary[] = []
       const bankCards = models.bankCard!.findAllActive()
 
       for (const card of bankCards) {
@@ -68,15 +64,12 @@ export class ReportService {
         }
       }
 
-      // Calculate credit summary
       const creditSales = allPayments.filter(p => p.is_credit === 1)
       const totalCreditSales = creditSales.reduce((sum, p) => sum + p.amount, 0)
 
-      // Get expenses for this shift
       const expenses = models.expense!.findByShift(input.shift_id)
       const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
 
-      // Group expenses by category
       const expenseByCategory = new Map<string, { total: number; count: number }>()
       for (const expense of expenses) {
         const category = expense.category ?? 'other'
@@ -94,14 +87,12 @@ export class ReportService {
         })
       )
 
-      // Calculate cash reconciliation
       const cashReceived = cashTotal
       const cashExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
       const expectedCash = shift.opening_cash + cashReceived - cashExpenses
       const actualCash = input.actual_cash ?? null
       const difference = actualCash !== null ? actualCash - expectedCash : null
 
-      // Calculate void summary
       const voidTotal = voidedInvoices.reduce((sum, i) => sum + i.total, 0)
 
       const report: ShiftReport = {
@@ -112,7 +103,6 @@ export class ReportService {
         start_time: shift.start_time,
         end_time: shift.end_time ?? null,
         status: shift.status,
-
         sales_summary: {
           total_invoices: completedInvoices.length,
           total_voided: voidedInvoices.length,
@@ -120,50 +110,25 @@ export class ReportService {
           discount: totalDiscount,
           net_sales: totalNetSales
         },
-
         payment_summary: {
-          cash: {
-            method: 'cash',
-            total: cashTotal,
-            count: cashPayments.length
-          },
-          card: {
-            method: 'card',
-            total: cardTotal,
-            count: cardPayments.length
-          },
-          credit: {
-            method: 'credit',
-            total: creditTotal,
-            count: creditPayments.length
-          },
-          transfer: {
-            method: 'transfer',
-            total: transferTotal,
-            count: transferPayments.length
-          },
-          mixed: {
-            method: 'mixed',
-            total: mixedTotal,
-            count: mixedPayments.length
-          },
+          cash: { method: 'cash', total: cashTotal, count: cashPayments.length },
+          card: { method: 'card', total: cardTotal, count: cardPayments.length },
+          credit: { method: 'credit', total: creditTotal, count: creditPayments.length },
+          transfer: { method: 'transfer', total: transferTotal, count: transferPayments.length },
+          mixed: { method: 'mixed', total: mixedTotal, count: mixedPayments.length },
           total_received: totalReceived
         },
-
         bank_card_summary: bankCardSummary,
-
         credit_summary: {
           total_credit_sales: totalCreditSales,
           total_credit_settled: 0,
           outstanding_credit: totalCreditSales
         },
-
         expense_summary: {
           total: totalExpenses,
           count: expenses.length,
           by_category: expenseByCategoryArray
         },
-
         cash_reconciliation: {
           opening_cash: shift.opening_cash,
           cash_received: cashReceived,
@@ -172,12 +137,10 @@ export class ReportService {
           actual_cash: actualCash,
           difference: difference
         },
-
         void_summary: {
           total: voidTotal,
           count: voidedInvoices.length
         },
-
         notes: input.notes ?? null
       }
 
@@ -245,7 +208,8 @@ export class ReportService {
     total_invoices: number
   }>> {
     try {
-      const results = []
+      // FIX: تایپ آرایه به صراحت مشخص شد
+      const results: Array<{ date: string; total_sales: number; total_invoices: number }> = []
       const currentDate = new Date(startDate)
       const end = new Date(endDate)
 
@@ -307,8 +271,13 @@ export class ReportService {
         LIMIT ?
       `
       params.push(limit)
-
-      const data = models.invoiceItem!['_rawQuery'](sql, params)
+    // @ts-expect-error Untyped function calls may not accept type arguments.
+      const data = (models.invoiceItem as any)['_rawQuery']<{ 
+        product_id: number
+        product_name: string
+        total_quantity: number
+        total_sales: number 
+      }>(sql, params)
 
       return { success: true, data }
     } catch (error) {

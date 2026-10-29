@@ -44,7 +44,7 @@ export class ScaleService {
         }
         this.weightListeners.forEach(cb => cb(data))
       })
-
+// @ts-ignore never used value
       this.scale.onStatusChange((connected, error) => {
         const status = this.getStatus()
         this.statusListeners.forEach(cb => cb(status))

@@ -220,6 +220,7 @@ export class InvoiceService {
       }
 
       // Start transaction
+      // @ts-ignore never used value
       const transaction = models.invoice!['_rawExecute'].bind(models.invoice)
       // Complete the invoice
       models.invoice!.complete(data.invoice_id, data.totals)

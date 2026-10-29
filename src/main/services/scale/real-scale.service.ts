@@ -6,6 +6,7 @@ export class RealScaleService implements IScaleService {
   private stable = false
   private error: string | null = null
   private port: string
+  // @ts-ignore never used value
   private baudRate: number
 
   private weightListeners: Array<(weight: number, stable: boolean) => void> = []
@@ -81,7 +82,7 @@ export class RealScaleService implements IScaleService {
   onStatusChange(callback: (connected: boolean, error: string | null) => void): void {
     this.statusListeners.push(callback)
   }
-
+// @ts-ignore never used value
   private parseWeight(data: string): number | null {
     // TODO: Implement based on Mahak 16000A protocol
     // Common formats:
