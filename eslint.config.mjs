@@ -32,7 +32,8 @@ export default tseslint.config(
       '@typescript-eslint/no-import-type-side-effects': 'error',
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
-      "@typescript-eslint/ban-ts-comment": "off"
+      "@typescript-eslint/ban-ts-comment": "off",
+      "react-refresh/only-export-components": "off"
     }
   },
   eslintConfigPrettier
