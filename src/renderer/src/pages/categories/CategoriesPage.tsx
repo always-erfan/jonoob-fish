@@ -60,7 +60,7 @@ export function CategoriesPage() {
         setEditingCategory(null)
         refresh()
     }
-
+    const filteres_categories = categories.filter(c => c.active)
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -91,14 +91,14 @@ export function CategoriesPage() {
                                     در حال بارگذاری...
                                 </TableCell>
                             </TableRow>
-                        ) : categories.length === 0 ? (
+                        ) : filteres_categories.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={4} className="text-center py-8">
                                     هیچ دسته‌بندی‌ای وجود ندارد
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            categories.map((category) => (
+                            filteres_categories.map((category) => (
                                 <TableRow key={category.id}>
                                     <TableCell className="font-medium">{category.name}</TableCell>
                                     <TableCell>{category.description || '-'}</TableCell>

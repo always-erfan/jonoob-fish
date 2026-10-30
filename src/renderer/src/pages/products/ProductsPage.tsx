@@ -45,6 +45,7 @@ export function ProductsPage() {
 
     const filteredProducts = products.filter((product) => {
         const matchesSearch =
+            product.active &&
             product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             product.barcode?.includes(searchQuery) ||
             product.sku.toLowerCase().includes(searchQuery.toLowerCase())
