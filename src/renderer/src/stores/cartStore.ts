@@ -4,21 +4,27 @@ import { create } from 'zustand'
 export interface CartItem extends Product {
     cartQuantity: number
     cartTotal: number
+    discount: number
 }
 
 interface CartState {
     items: CartItem[]
     totalAmount: number
+    subtotalAmount: number
+    totalDiscount: number
 
     addItem: (product: Product, quantity: number) => void
     removeItem: (productId: number) => void
     updateQuantity: (productId: number, quantity: number) => void
+    updateDiscount: (productId: number, discount: number) => void
     clearCart: () => void
 }
 
 export const useCartStore = create<CartState>((set, get) => ({
     items: [],
     totalAmount: 0,
+    subtotalAmount: 0,
+    totalDiscount: 0,
 
     addItem: (product, quantity) => {
         const currentItems = get().items
@@ -30,11 +36,14 @@ export const useCartStore = create<CartState>((set, get) => ({
             const newItem: CartItem = {
                 ...product,
                 cartQuantity: quantity,
-                cartTotal: product.sale_price * quantity
+                cartTotal: product.sale_price * quantity,
+                discount: 0
             }
             set({
                 items: [...currentItems, newItem],
-                totalAmount: get().totalAmount + newItem.cartTotal
+                subtotalAmount: get().subtotalAmount + newItem.cartTotal,
+                totalAmount: get().totalAmount + newItem.cartTotal,
+                totalDiscount: get().totalDiscount
             })
         }
     },
@@ -46,7 +55,9 @@ export const useCartStore = create<CartState>((set, get) => ({
         if (itemToRemove) {
             set({
                 items: currentItems.filter(item => item.id !== productId),
-                totalAmount: get().totalAmount - itemToRemove.cartTotal
+                subtotalAmount: get().subtotalAmount - (itemToRemove.sale_price * itemToRemove.cartQuantity),
+                totalAmount: get().totalAmount - itemToRemove.cartTotal,
+                totalDiscount: get().totalDiscount - itemToRemove.discount
             })
         }
     },
@@ -60,17 +71,57 @@ export const useCartStore = create<CartState>((set, get) => ({
         const currentItems = get().items
         const updatedItems = currentItems.map(item => {
             if (item.id === productId) {
-                const newTotal = item.sale_price * quantity
-                return { ...item, cartQuantity: quantity, cartTotal: newTotal }
+                const baseTotal = item.sale_price * quantity
+                const discountedTotal = baseTotal - item.discount
+                return {
+                    ...item,
+                    cartQuantity: quantity,
+                    cartTotal: Math.max(0, discountedTotal)
+                }
             }
             return item
         })
 
-        const newTotalAmount = updatedItems.reduce((sum, item) => sum + item.cartTotal, 0)
-        set({ items: updatedItems, totalAmount: newTotalAmount })
+        const newSubtotal = updatedItems.reduce((sum, item) => sum + (item.sale_price * item.cartQuantity), 0)
+        const newTotalDiscount = updatedItems.reduce((sum, item) => sum + item.discount, 0)
+        const newTotal = updatedItems.reduce((sum, item) => sum + item.cartTotal, 0)
+
+        set({
+            items: updatedItems,
+            subtotalAmount: newSubtotal,
+            totalDiscount: newTotalDiscount,
+            totalAmount: newTotal
+        })
+    },
+
+    updateDiscount: (productId, discount) => {
+        const currentItems = get().items
+        const updatedItems = currentItems.map(item => {
+            if (item.id === productId) {
+                const baseTotal = item.sale_price * item.cartQuantity
+                const validDiscount = Math.min(Math.max(0, discount), baseTotal)
+                return {
+                    ...item,
+                    discount: validDiscount,
+                    cartTotal: baseTotal - validDiscount
+                }
+            }
+            return item
+        })
+
+        const newSubtotal = updatedItems.reduce((sum, item) => sum + (item.sale_price * item.cartQuantity), 0)
+        const newTotalDiscount = updatedItems.reduce((sum, item) => sum + item.discount, 0)
+        const newTotal = updatedItems.reduce((sum, item) => sum + item.cartTotal, 0)
+
+        set({
+            items: updatedItems,
+            subtotalAmount: newSubtotal,
+            totalDiscount: newTotalDiscount,
+            totalAmount: newTotal
+        })
     },
 
     clearCart: () => {
-        set({ items: [], totalAmount: 0 })
+        set({ items: [], totalAmount: 0, subtotalAmount: 0, totalDiscount: 0 })
     }
 }))

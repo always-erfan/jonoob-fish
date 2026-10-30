@@ -193,7 +193,6 @@ export class InvoiceService {
         return { success: false, error: 'Invoice has no items' }
       }
 
-      // Check stock availability for all items
       for (const item of items) {
         const product = models.product!.findById(item.product_id)
         if (!product) {
@@ -207,7 +206,6 @@ export class InvoiceService {
         }
       }
 
-      // FIX: Calculate credit amount from payments directly
       const totalPaid = data.payments.reduce((sum, p) => sum + p.amount, 0)
       const creditAmount = data.payments
         .filter(p => p.method === 'credit' || p.is_credit === 1)
@@ -215,7 +213,6 @@ export class InvoiceService {
 
       const expectedTotal = data.totals.total
 
-      // FIX: totalPaid should equal expectedTotal (credit is included in totalPaid)
       if (totalPaid !== expectedTotal) {
         return {
           success: false,
@@ -223,7 +220,6 @@ export class InvoiceService {
         }
       }
 
-      // Credit requires a customer
       if (creditAmount > 0 && !invoice.customer_id) {
         return {
           success: false,
@@ -231,10 +227,8 @@ export class InvoiceService {
         }
       }
 
-      // Complete the invoice
       models.invoice!.complete(data.invoice_id, data.totals)
 
-      // Reduce stock and record movements for each item
       for (const item of items) {
         models.product!.reduceStock(item.product_id, item.quantity)
 
@@ -247,7 +241,6 @@ export class InvoiceService {
         })
       }
 
-      // Record payments
       for (const payment of data.payments) {
         models.payment!.create({
           ...payment,
@@ -256,19 +249,17 @@ export class InvoiceService {
         })
       }
 
-      // FIX: Update customer credit using calculated creditAmount
       if (creditAmount > 0 && invoice.customer_id) {
         models.customer!.updateCredit(invoice.customer_id, creditAmount)
       }
 
-      // Log activity
       models.activityLog!.create({
         user_id: invoice.user_id,
         shift_id: invoice.shift_id,
         action: 'COMPLETE_INVOICE',
         entity_type: 'invoice',
         entity_id: data.invoice_id,
-        details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}, Credit: ${creditAmount}`
+        details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}, Discount: ${data.totals.discount}, Credit: ${creditAmount}`
       })
 
       return { success: true }
