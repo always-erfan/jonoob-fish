@@ -89,6 +89,31 @@ export const initDatabase = (): void => {
   console.log('Database initialized successfully')
 }
 
+
+export const seedDefaultData = (): void => {
+  // Create default admin user if not exists
+  const existingUser = models.user!.findByUsername('admin')
+  if (!existingUser) {
+    models.user!.create({
+      username: 'admin',
+      password_hash: 'admin123', // TODO: Hash this properly
+      full_name: 'مدیر سیستم',
+      role: 'admin',
+      active: 1,
+    })
+    console.log('Default admin user created')
+  }
+
+  // Create default categories if not exists
+  const categories = models.category!.findAll()
+  if (categories.length === 0) {
+    models.category!.create({ name: 'ماهی', description: 'انواع ماهی تازه', active: 1 })
+    models.category!.create({ name: 'مرغ', description: 'انواع مرغ', active: 1 })
+    models.category!.create({ name: 'میگو', description: 'انواع میگو', active: 1 })
+    console.log('Default categories created')
+  }
+}
+
 export const closeDatabase = (): void => {
   if (db) {
     db.close()

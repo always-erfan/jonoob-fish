@@ -139,4 +139,76 @@ export class PaymentModel extends BaseModel {
     const result = this._rawQueryOne<{ total: number }>(sql, params)
     return result?.total ?? 0
   }
+  getCashTotalByShift(shiftId: number): number {
+    const result = this._rawQueryOne<{ total: number }>(`
+      SELECT COALESCE(SUM(p.amount), 0) as total
+      FROM payments p
+      JOIN invoices i ON p.invoice_id = i.id
+      WHERE i.shift_id = ?
+        AND i.status = 'completed'
+        AND p.method = 'cash'
+    `, [shiftId])
+    return result?.total ?? 0
+  }
+
+  getCardTotalByShift(shiftId: number): number {
+    const result = this._rawQueryOne<{ total: number }>(`
+      SELECT COALESCE(SUM(p.amount), 0) as total
+      FROM payments p
+      JOIN invoices i ON p.invoice_id = i.id
+      WHERE i.shift_id = ?
+        AND i.status = 'completed'
+        AND p.method = 'card'
+    `, [shiftId])
+    return result?.total ?? 0
+  }
+
+  getCreditTotalByShift(shiftId: number): number {
+    const result = this._rawQueryOne<{ total: number }>(`
+      SELECT COALESCE(SUM(p.amount), 0) as total
+      FROM payments p
+      JOIN invoices i ON p.invoice_id = i.id
+      WHERE i.shift_id = ?
+        AND i.status = 'completed'
+        AND (p.method = 'credit' OR p.is_credit = 1)
+    `, [shiftId])
+    return result?.total ?? 0
+  }
+
+  getAllTotalsByShift(shiftId: number): {
+    cash: number
+    card: number
+    credit: number
+    transfer: number
+    total: number
+  } {
+    const result = this._rawQueryOne<{
+      cash: number
+      card: number
+      credit: number
+      transfer: number
+    }>(`
+      SELECT
+        COALESCE(SUM(CASE WHEN p.method = 'cash' THEN p.amount ELSE 0 END), 0) as cash,
+        COALESCE(SUM(CASE WHEN p.method = 'card' THEN p.amount ELSE 0 END), 0) as card,
+        COALESCE(SUM(CASE WHEN p.method = 'credit' OR p.is_credit = 1 THEN p.amount ELSE 0 END), 0) as credit,
+        COALESCE(SUM(CASE WHEN p.method = 'transfer' THEN p.amount ELSE 0 END), 0) as transfer
+      FROM payments p
+      JOIN invoices i ON p.invoice_id = i.id
+      WHERE i.shift_id = ? AND i.status = 'completed'
+    `, [shiftId])
+
+    const cash = result?.cash ?? 0
+    const card = result?.card ?? 0
+    const credit = result?.credit ?? 0
+    const transfer = result?.transfer ?? 0
+
+    return {
+      cash,
+      card,
+      credit,
+      transfer,
+      total: cash + card + credit + transfer
+    }
+  }
 }

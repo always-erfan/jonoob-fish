@@ -2,7 +2,7 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { initDatabase } from './database'
+import { initDatabase, seedDefaultData } from './database'
 import { registerIpcHandlers } from './ipc'
 import { setMainWindow } from './ipc/scale.handlers'
 
@@ -44,6 +44,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // Set app user model id for windows
   initDatabase()
+  seedDefaultData()
   registerIpcHandlers()
   electronApp.setAppUserModelId('com.electron')
 

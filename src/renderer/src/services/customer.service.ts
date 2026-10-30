@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { logger } from '@/utils/logger'
-import type { Customer, CreateCustomerInput } from 'src/shared/types'
+import type { Customer, CreateCustomerInput, UpdateCustomerInput } from 'src/shared/types'
 
 export const customerService = {
     async getAll(): Promise<Customer[]> {
@@ -41,6 +41,38 @@ export const customerService = {
         }
     },
 
+    async update(id: number, data: UpdateCustomerInput): Promise<boolean> {
+        try {
+            const result = await window.api.customers.update(id, data)
+            if (!result.success) {
+                toast.error(result.error || 'خطا در ویرایش مشتری')
+                return false
+            }
+            toast.success('مشتری با موفقیت ویرایش شد')
+            return true
+        } catch (error) {
+            logger.error('Failed to update customer', error)
+            toast.error('خطای غیرمنتظره در ویرایش مشتری')
+            return false
+        }
+    },
+
+    async delete(id: number): Promise<boolean> {
+        try {
+            const result = await window.api.customers.deactivate(id)
+            if (!result.success) {
+                toast.error(result.error || 'خطا در حذف مشتری')
+                return false
+            }
+            toast.success('مشتری حذف شد')
+            return true
+        } catch (error) {
+            logger.error('Failed to delete customer', error)
+            toast.error('خطای غیرمنتظره در حذف مشتری')
+            return false
+        }
+    },
+
     async updateCredit(customerId: number, amount: number): Promise<boolean> {
         try {
             const result = await window.api.customers.updateCredit(customerId, amount)
@@ -52,6 +84,22 @@ export const customerService = {
             return true
         } catch (error) {
             logger.error('Failed to update credit', error)
+            return false
+        }
+    },
+
+    async settleCredit(customerId: number): Promise<boolean> {
+        try {
+            const result = await window.api.customers.settleCredit(customerId)
+            if (!result.success) {
+                toast.error(result.error || 'خطا در تسویه بدهی')
+                return false
+            }
+            toast.success('بدهی با موفقیت تسویه شد')
+            return true
+        } catch (error) {
+            logger.error('Failed to settle credit', error)
+            toast.error('خطای غیرمنتظره در تسویه بدهی')
             return false
         }
     }
