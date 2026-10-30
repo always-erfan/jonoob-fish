@@ -36,7 +36,7 @@ function App() {
           </Route>
         </Routes>
       </BrowserRouter>
-      <Toaster position="top-left" richColors closeButton dir='rtl' />
+      <Toaster position="top-left" richColors closeButton dir='rtl' className='font-sans!' />
     </ErrorBoundary>
   )
 }

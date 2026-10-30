@@ -172,7 +172,7 @@ export function CustomerProfilePage() {
                     </div>
                 </div>
                 {customer.credit > 0 && (
-                    <Button onClick={() => setSettleDialogOpen()} className="bg-green-600 hover:bg-green-700">
+                    <Button onClick={() => setSettleDialogOpen(true)} className="bg-green-600 hover:bg-green-700">
                         <DollarSign className="ml-2 h-4 w-4" />
                         تسویه بدهی ({formatPrice(customer.credit)} تومان)
                     </Button>
