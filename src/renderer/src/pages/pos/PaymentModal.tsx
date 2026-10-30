@@ -115,16 +115,27 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
     }
 
     const handleComplete = async () => {
-        // Validate payments
-        if (totalPaid !== totalAmount && remainingAmount > 0) {
+        // Calculate total paid and credit amount separately
+        const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0)
+        const creditAmount = payments
+            .filter(p => p.method === 'credit')
+            .reduce((sum, p) => sum + p.amount, 0)
+
+        // Validate: total paid should equal total amount (credit is part of paid)
+        if (totalPaid !== totalAmount) {
             toast.error(`مبلغ پرداختی (${formatPrice(totalPaid)}) با مبلغ کل (${formatPrice(totalAmount)}) مطابقت ندارد`)
+            return
+        }
+
+        // Credit requires a customer
+        if (creditAmount > 0 && !customer) {
+            toast.error('برای ثبت نسیه باید یک مشتری انتخاب کنید')
             return
         }
 
         setIsProcessing(true)
 
         try {
-            // Get current shift
             const shift = await shiftService.getOpenShift()
             if (!shift) {
                 toast.error('هیچ شیفت بازی وجود ندارد')
@@ -132,10 +143,9 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                 return
             }
 
-            // Create invoice
             const invoice = await invoiceService.create({
                 shift_id: shift.id!,
-                user_id: 1, // TODO: Get from auth store
+                user_id: 1,
                 customer_id: customer?.id ?? undefined
             })
 
@@ -144,7 +154,6 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                 return
             }
 
-            // Add items to invoice
             for (const item of items) {
                 const success = await invoiceService.addItem({
                     invoice_id: invoice.id,
@@ -162,7 +171,6 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                 }
             }
 
-            // Prepare payments
             const paymentInputs: CreatePaymentInput[] = payments.map((p) => ({
                 invoice_id: invoice.id,
                 amount: p.amount,
@@ -173,7 +181,7 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                 customer_id: customer?.id ?? null,
             }))
 
-            // Complete invoice
+            // FIX: Remove customer_credit_amount, backend calculates it from payments
             const completeSuccess = await invoiceService.complete({
                 invoice_id: invoice.id,
                 totals: {
@@ -182,12 +190,15 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                     total: totalAmount,
                 },
                 payments: paymentInputs,
-                customer_credit_amount: remainingAmount > 0 ? remainingAmount : 0,
+                // No need to pass customer_credit_amount anymore
             })
 
             if (completeSuccess) {
                 logger.success(`Invoice ${invoice.invoice_number} completed`)
                 toast.success(`فاکتور ${invoice.invoice_number} با موفقیت ثبت شد`)
+                if (creditAmount > 0) {
+                    toast.info(`مبلغ ${formatPrice(creditAmount)} تومان به بدهی ${customer?.name} اضافه شد`)
+                }
                 onComplete()
             }
         } catch (error) {
