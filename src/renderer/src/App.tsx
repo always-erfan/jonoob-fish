@@ -1,3 +1,4 @@
+// src/renderer/src/App.tsx
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -5,6 +6,7 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
 import { POSPage } from '@/pages/pos/POSPage'
 import { ProductsPage } from '@/pages/products/ProductsPage'
+import { CategoriesPage } from '@/pages/categories/CategoriesPage'
 import { CustomersPage } from '@/pages/customers/CustomersPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
@@ -18,19 +20,14 @@ function App() {
             <Route index element={<DashboardPage />} />
             <Route path="pos" element={<POSPage />} />
             <Route path="products" element={<ProductsPage />} />
+            <Route path="categories" element={<CategoriesPage />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Routes>
       </BrowserRouter>
-
-      <Toaster
-        position="top-left"
-        richColors
-        closeButton
-        dir='rtl'
-      />
+      <Toaster position="top-left" richColors closeButton dir='rtl' />
     </ErrorBoundary>
   )
 }

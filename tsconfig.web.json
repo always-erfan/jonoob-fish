@@ -13,6 +13,7 @@
     "baseUrl": ".",
     "moduleResolution": "bundler",
     "resolvePackageJsonImports": true,
+    "noUnusedLocals": false,
     "paths": {
       "@/*": [
         "./src/renderer/src/*"

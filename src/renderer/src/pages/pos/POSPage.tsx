@@ -1,45 +1,73 @@
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+import { ProductGrid } from './ProductGrid'
+import { Cart } from './Cart'
+import { ScaleDisplay } from './ScaleDisplay'
+import { PaymentModal } from './PaymentModal'
+import { useCartStore } from '@/stores/cartStore'
+import { useScaleStore } from '@/stores/scaleStore'
+import { scaleService } from '@/services/scale.service'
+import { useEffect } from 'react'
+import { logger } from '@/utils/logger'
 
 export function POSPage() {
+    const [showPaymentModal, setShowPaymentModal] = useState(false)
+    const clearCart = useCartStore((state) => state.clearCart)
+    const { setScaleStatus, setWeight } = useScaleStore()
+
+    useEffect(() => {
+        // Connect to scale on mount
+        scaleService.connect().then((success) => {
+            if (success) {
+                logger.success('Scale connected successfully')
+            }
+        })
+
+        // Listen to weight changes
+        scaleService.onWeightChange((data) => {
+            setWeight(data.weight, data.stable)
+        })
+
+        // Listen to status changes
+        scaleService.onStatusChange((status) => {
+            setScaleStatus(status)
+        })
+
+        // Cleanup on unmount
+        return () => {
+            scaleService.removeAllListeners()
+        }
+    }, [setScaleStatus, setWeight])
+
+    const handleCheckout = () => {
+        setShowPaymentModal(true)
+    }
+
+    const handlePaymentComplete = () => {
+        clearCart()
+        setShowPaymentModal(false)
+    }
+
     return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold">صندوق فروش</h1>
-                <p className="text-muted-foreground">ثبت فروش و مدیریت سبد خرید</p>
+        <div className="flex h-full gap-4">
+            {/* Left Side: Products */}
+            <div className="flex-1 flex flex-col">
+                <ProductGrid />
             </div>
-            <div className="grid gap-6 lg:grid-cols-3">
-                <Card className="lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle>محصولات</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-muted-foreground">لیست محصولات اینجا نمایش داده میشه</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>سبد خرید</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                            <div className="flex justify-between text-sm">
-                                <span>ماهی شیر (۱.۵ کیلو)</span>
-                                <span>۱,۲۷۵,۰۰۰</span>
-                            </div>
-                        </div>
-                        <div className="border-t pt-4">
-                            <div className="flex justify-between text-lg font-bold">
-                                <span>مجموع:</span>
-                                <span className="text-primary">۱,۲۷۵,۰۰۰</span>
-                            </div>
-                        </div>
-                        <Button className="w-full" size="lg">
-                            ثبت فاکتور
-                        </Button>
-                    </CardContent>
-                </Card>
+
+            {/* Right Side: Cart & Scale */}
+            <div className="w-[400px] flex flex-col gap-4">
+                <ScaleDisplay />
+                <Cart onCheckout={handleCheckout} />
             </div>
+
+            {/* Payment Modal */}
+            {showPaymentModal && (
+                <PaymentModal
+                    isOpen={showPaymentModal}
+                    onClose={() => setShowPaymentModal(false)}
+                    onComplete={handlePaymentComplete}
+                />
+            )}
         </div>
     )
 }
