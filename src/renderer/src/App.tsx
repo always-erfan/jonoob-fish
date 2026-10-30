@@ -1,4 +1,3 @@
-// src/renderer/src/App.tsx
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppLayout } from '@/components/layout/AppLayout'
@@ -8,6 +7,7 @@ import { POSPage } from '@/pages/pos/POSPage'
 import { ProductsPage } from '@/pages/products/ProductsPage'
 import { CategoriesPage } from '@/pages/categories/CategoriesPage'
 import { CustomersPage } from '@/pages/customers/CustomersPage'
+import { BankCardsPage } from '@/pages/bank-cards/BankCardsPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 
@@ -22,6 +22,7 @@ function App() {
             <Route path="products" element={<ProductsPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="customers" element={<CustomersPage />} />
+            <Route path="bank-cards" element={<BankCardsPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

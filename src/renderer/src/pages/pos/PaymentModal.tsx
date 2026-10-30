@@ -238,7 +238,7 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                         {/* Payment Rows */}
                         <div className="space-y-3">
                             <Label>روش‌های پرداخت</Label>
-                            {payments.map((payment, index) => (
+                            {payments.map((payment) => (
                                 <div key={payment.id} className="flex items-end gap-2 p-3 border rounded-lg">
                                     <div className="flex-1 space-y-2">
                                         <Label className="text-xs">روش</Label>

@@ -6,6 +6,7 @@ import {
     Package,
     FolderTree,
     Users,
+    CreditCard,
     FileText,
     Settings,
 } from 'lucide-react'
@@ -16,6 +17,7 @@ const menuItems = [
     { path: '/products', label: 'محصولات', icon: Package },
     { path: '/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
     { path: '/customers', label: 'مشتریان', icon: Users },
+    { path: '/bank-cards', label: 'کارت‌های بانکی', icon: CreditCard },
     { path: '/reports', label: 'گزارش‌ها', icon: FileText },
     { path: '/settings', label: 'تنظیمات', icon: Settings },
 ]
