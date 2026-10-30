@@ -8,6 +8,9 @@ import { ProductsPage } from '@/pages/products/ProductsPage'
 import { CategoriesPage } from '@/pages/categories/CategoriesPage'
 import { CustomersPage } from '@/pages/customers/CustomersPage'
 import { BankCardsPage } from '@/pages/bank-cards/BankCardsPage'
+import { ShiftsPage } from '@/pages/shifts/ShiftsPage'
+import { ExpensesPage } from '@/pages/expenses/ExpensesPage'
+import { BackupPage } from '@/pages/backup/BackupPage'
 import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 
@@ -23,6 +26,9 @@ function App() {
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="bank-cards" element={<BankCardsPage />} />
+            <Route path="shifts" element={<ShiftsPage />} />
+            <Route path="expenses" element={<ExpensesPage />} />
+            <Route path="backup" element={<BackupPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

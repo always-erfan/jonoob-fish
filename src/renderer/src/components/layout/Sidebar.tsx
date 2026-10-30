@@ -7,6 +7,9 @@ import {
     FolderTree,
     Users,
     CreditCard,
+    Clock,
+    Receipt,
+    Database,
     FileText,
     Settings,
 } from 'lucide-react'
@@ -18,6 +21,9 @@ const menuItems = [
     { path: '/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
     { path: '/customers', label: 'مشتریان', icon: Users },
     { path: '/bank-cards', label: 'کارت‌های بانکی', icon: CreditCard },
+    { path: '/shifts', label: 'مدیریت شیفت', icon: Clock },
+    { path: '/expenses', label: 'هزینه‌ها', icon: Receipt },
+    { path: '/backup', label: 'پشتیبان‌گیری', icon: Database },
     { path: '/reports', label: 'گزارش‌ها', icon: FileText },
     { path: '/settings', label: 'تنظیمات', icon: Settings },
 ]
@@ -30,7 +36,7 @@ export function Sidebar() {
             <div className="flex h-16 items-center border-b border-border px-6">
                 <h1 className="text-xl font-bold text-primary">ماهی جنوب</h1>
             </div>
-            <nav className="p-4">
+            <nav className="p-4 overflow-y-auto h-full">
                 <ul className="space-y-2">
                     {menuItems.map((item) => {
                         const Icon = item.icon

@@ -58,5 +58,32 @@ export const backupService = {
             toast.error('خطای غیرمنتظره')
             return false
         }
-    }
+    },
+
+    async delete(filename: string): Promise<boolean> {
+        try {
+            const result = await window.api.backup.delete(filename)
+            if (!result.success) {
+                toast.error(result.error || 'خطا در حذف پشتیبان')
+                return false
+            }
+            toast.success('پشتیبان حذف شد')
+            return true
+        } catch (error) {
+            logger.error('Failed to delete backup', error)
+            toast.error('خطای غیرمنتظره در حذف پشتیبان')
+            return false
+        }
+    },
+
+    async getDir(): Promise<string | null> {
+        try {
+            const result = await window.api.backup.getDir()
+            if (!result.success) return null
+            return result.data?.path || null
+        } catch (error) {
+            logger.error('Failed to get backup directory', error)
+            return null
+        }
+    },
 }

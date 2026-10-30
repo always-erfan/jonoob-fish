@@ -8,7 +8,7 @@ interface ShiftState {
     isLoading: boolean
 
     loadCurrentShift: () => Promise<void>
-    openShift: (type: 'morning' | 'evening', openingCash: number) => Promise<boolean>
+    openShift: (type: 'morning' | 'evening', openingCash: number, userId?: number) => Promise<boolean>
     closeShift: (closingCash: number, expectedCash: number) => Promise<boolean>
     clearShift: () => void
 }
@@ -28,12 +28,11 @@ export const useShiftStore = create<ShiftState>((set, get) => ({
         }
     },
 
-    openShift: async (type, openingCash) => {
+    openShift: async (type, openingCash, userId = 1) => {
         set({ isLoading: true })
         try {
-            // TODO: Replace with actual user ID from auth store
             const success = await shiftService.open({
-                user_id: 1,
+                user_id: userId,
                 type,
                 opening_cash: openingCash,
             })

@@ -102,5 +102,20 @@ export const invoiceService = {
             logger.error('Failed to void invoice', error)
             return false
         }
+    },
+    async getShiftTotals(shiftId: number): Promise<{
+        total_invoices: number
+        total_subtotal: number
+        total_discount: number
+        total_sales: number
+    } | null> {
+        try {
+            const result = await window.api.invoices.getShiftTotals(shiftId)
+            if (!result.success) return null
+            return result.data || null
+        } catch (error) {
+            logger.error('Failed to get shift totals', error)
+            return null
+        }
     }
 }
