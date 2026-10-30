@@ -11,8 +11,8 @@ import { BankCardsPage } from '@/pages/bank-cards/BankCardsPage'
 import { ShiftsPage } from '@/pages/shifts/ShiftsPage'
 import { ExpensesPage } from '@/pages/expenses/ExpensesPage'
 import { BackupPage } from '@/pages/backup/BackupPage'
-import { ReportsPage } from '@/pages/reports/ReportsPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
+import ReportsPage from './pages/reports/ReportsPage'
 
 function App() {
   return (
