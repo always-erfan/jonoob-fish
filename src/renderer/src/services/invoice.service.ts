@@ -5,7 +5,8 @@ import type {
     CreateInvoiceInput,
     CreateInvoiceItemInput,
     CreatePaymentInput,
-    InvoiceItem
+    InvoiceItem,
+    Payment
 } from 'src/shared/types'
 
 interface CompleteInvoiceData {
@@ -117,5 +118,15 @@ export const invoiceService = {
             logger.error('Failed to get shift totals', error)
             return null
         }
-    }
+    },
+    async getByCustomer(customerId: number): Promise<Payment[]> {
+        try {
+            const result = await window.api.payments.getByCustomer(customerId)
+            if (!result.success) throw new Error(result.error)
+            return result.data || []
+        } catch (error) {
+            logger.error(`Failed to fetch payments for customer: ${customerId}`, error)
+            return []
+        }
+    },
 }

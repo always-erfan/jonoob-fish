@@ -31,7 +31,9 @@ export function CustomerSelect({ isOpen, onClose, onSelect }: CustomerSelectProp
 
     const loadCustomers = async () => {
         const data = await customerService.getAll()
-        setCustomers(data)
+        // FIX: Only show active customers
+        const activeCustomers = data.filter(c => c.active === 1)
+        setCustomers(activeCustomers)
     }
 
     const filteredCustomers = customers.filter(

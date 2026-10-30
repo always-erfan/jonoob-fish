@@ -13,6 +13,7 @@ import { ExpensesPage } from '@/pages/expenses/ExpensesPage'
 import { BackupPage } from '@/pages/backup/BackupPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import ReportsPage from './pages/reports/ReportsPage'
+import { CustomerProfilePage } from './pages/customers/CustomerProfilePage'
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
             <Route path="products" element={<ProductsPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="customers" element={<CustomersPage />} />
+            <Route path="customers/:id" element={<CustomerProfilePage />} />
             <Route path="bank-cards" element={<BankCardsPage />} />
             <Route path="shifts" element={<ShiftsPage />} />
             <Route path="expenses" element={<ExpensesPage />} />

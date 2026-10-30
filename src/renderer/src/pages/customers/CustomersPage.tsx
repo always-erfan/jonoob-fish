@@ -32,8 +32,10 @@ import { CustomerForm } from './CustomerForm'
 import { useCustomers } from '@/hooks/useCustomers'
 import { customerService } from '@/services/customer.service'
 import { toast } from 'sonner'
-import { Plus, Edit, Trash2, Search, DollarSign, User } from 'lucide-react'
+import { Plus, Edit, Trash2, Search, DollarSign, User, Eye } from 'lucide-react'
 import type { Customer } from 'src/shared/types'
+import { useNavigate } from 'react-router-dom'
+
 
 export function CustomersPage() {
     const { customers, isLoading, refresh } = useCustomers()
@@ -44,11 +46,13 @@ export function CustomersPage() {
     const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null)
     const [settleDialogOpen, setSettleDialogOpen] = useState(false)
     const [customerToSettle, setCustomerToSettle] = useState<Customer | null>(null)
+    const navigate = useNavigate()
 
     const filteredCustomers = customers.filter(
         (customer) =>
-            customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            customer.phone?.includes(searchQuery)
+            customer.active === 1 &&
+            (customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                customer.phone?.includes(searchQuery))
     )
 
     const handleAdd = () => {
@@ -186,6 +190,14 @@ export function CustomersPage() {
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex gap-2">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                onClick={() => navigate(`/customers/${customer.id}`)}
+                                                title="مشاهده پروفایل"
+                                            >
+                                                <Eye className="h-4 w-4" />
+                                            </Button>
                                             {customer.credit > 0 && (
                                                 <Button
                                                     variant="ghost"

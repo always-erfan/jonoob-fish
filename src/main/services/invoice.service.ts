@@ -207,21 +207,30 @@ export class InvoiceService {
         }
       }
 
-      // Validate payments
+      // FIX: Calculate credit amount from payments directly
       const totalPaid = data.payments.reduce((sum, p) => sum + p.amount, 0)
-      const creditAmount = data.customer_credit_amount ?? 0
+      const creditAmount = data.payments
+        .filter(p => p.method === 'credit' || p.is_credit === 1)
+        .reduce((sum, p) => sum + p.amount, 0)
+
       const expectedTotal = data.totals.total
 
-      if (totalPaid + creditAmount !== expectedTotal) {
+      // FIX: totalPaid should equal expectedTotal (credit is included in totalPaid)
+      if (totalPaid !== expectedTotal) {
         return {
           success: false,
-          error: `Payment mismatch. Paid: ${totalPaid}, Credit: ${creditAmount}, Total: ${expectedTotal}`
+          error: `Payment mismatch. Paid: ${totalPaid}, Total: ${expectedTotal}`
         }
       }
 
-      // Start transaction
-      // @ts-ignore never used value
-      const transaction = models.invoice!['_rawExecute'].bind(models.invoice)
+      // Credit requires a customer
+      if (creditAmount > 0 && !invoice.customer_id) {
+        return {
+          success: false,
+          error: 'Credit payment requires a customer to be selected'
+        }
+      }
+
       // Complete the invoice
       models.invoice!.complete(data.invoice_id, data.totals)
 
@@ -247,7 +256,7 @@ export class InvoiceService {
         })
       }
 
-      // Update customer credit if applicable
+      // FIX: Update customer credit using calculated creditAmount
       if (creditAmount > 0 && invoice.customer_id) {
         models.customer!.updateCredit(invoice.customer_id, creditAmount)
       }
@@ -259,7 +268,7 @@ export class InvoiceService {
         action: 'COMPLETE_INVOICE',
         entity_type: 'invoice',
         entity_id: data.invoice_id,
-        details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}`
+        details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}, Credit: ${creditAmount}`
       })
 
       return { success: true }

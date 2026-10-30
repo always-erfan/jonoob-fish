@@ -102,5 +102,15 @@ export const customerService = {
             toast.error('خطای غیرمنتظره در تسویه بدهی')
             return false
         }
-    }
+    },
+    async getById(id: number): Promise<Customer | null> {
+        try {
+            const result = await window.api.customers.getById(id)
+            if (!result.success) return null
+            return result.data || null
+        } catch (error) {
+            logger.error(`Failed to fetch customer by id: ${id}`, error)
+            return null
+        }
+    },
 }
