@@ -18,7 +18,8 @@ import type {
   CreateInvoiceInput,
   CreateInvoiceItemInput,
   InvoiceItem,
-  GenerateShiftReportInput
+  GenerateShiftReportInput,
+  CreditSettlementInput
 } from '../shared/types'
 import type { CompleteInvoiceData, VoidInvoiceData } from '../main/services/invoice.service'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
@@ -229,6 +230,14 @@ const api = {
     delete: (filename: string) => ipcRenderer.invoke('backup:delete', filename),
     getDir: () => ipcRenderer.invoke('backup:getDir'),
     export: (exportPath: string) => ipcRenderer.invoke('backup:export', exportPath)
+  },
+  credit: {
+    getCreditInvoices: (customerId: number) => ipcRenderer.invoke('credit:getCreditInvoices', customerId),
+    getCustomerLedger: (customerId: number) => ipcRenderer.invoke('credit:getCustomerLedger', customerId),
+    getCustomerBalance: (customerId: number) => ipcRenderer.invoke('credit:getCustomerBalance', customerId),
+    receivePayment: (input: CreditSettlementInput) => ipcRenderer.invoke('credit:receivePayment', input),
+    getSettlementsByShift: (shiftId: number) => ipcRenderer.invoke('credit:getSettlementsByShift', shiftId),
+    getDebtors: () => ipcRenderer.invoke('credit:getDebtors')
   }
 }
 

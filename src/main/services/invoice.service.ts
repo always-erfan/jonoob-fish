@@ -8,6 +8,7 @@ import type {
   CreateInvoiceItemInput,
   CreatePaymentInput
 } from '../../shared/types'
+import { creditService } from './credit.service'
 
 export interface CompleteInvoiceData {
   invoice_id: number
@@ -227,8 +228,18 @@ export class InvoiceService {
         }
       }
 
+      // Complete the invoice with totals
       models.invoice!.complete(data.invoice_id, data.totals)
 
+      // If there's credit, set the remaining_credit on invoice
+      if (creditAmount > 0 && invoice.customer_id) {
+        models.invoice!.updateById(data.invoice_id, {
+          remaining_credit: creditAmount,
+          paid_credit: 0
+        })
+      }
+
+      // Reduce stock and record movements
       for (const item of items) {
         models.product!.reduceStock(item.product_id, item.quantity)
 
@@ -241,18 +252,28 @@ export class InvoiceService {
         })
       }
 
+      // Record payments
       for (const payment of data.payments) {
         models.payment!.create({
           ...payment,
           invoice_id: data.invoice_id,
-          customer_id: invoice.customer_id ?? null
+          customer_id: invoice.customer_id ?? null,
+          payment_purpose: 'new_invoice'
         })
       }
 
+      // Update customer credit and record in ledger
       if (creditAmount > 0 && invoice.customer_id) {
-        models.customer!.updateCredit(invoice.customer_id, creditAmount)
+        creditService.addCredit({
+          customer_id: invoice.customer_id,
+          amount: creditAmount,
+          invoice_id: data.invoice_id,
+          shift_id: invoice.shift_id,
+          user_id: invoice.user_id
+        })
       }
 
+      // Log activity
       models.activityLog!.create({
         user_id: invoice.user_id,
         shift_id: invoice.shift_id,
