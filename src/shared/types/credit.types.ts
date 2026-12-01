@@ -28,15 +28,6 @@ export interface CreditInvoiceInfo {
     created_at: string
 }
 
-export interface CreditSettlementInput {
-    customer_id: number
-    amount: number
-    shift_id: number
-    user_id: number
-    method: 'cash' | 'card' | 'transfer'
-    bank_card_id?: number
-    target_invoice_ids?: number[]
-}
 
 export interface CustomerLedgerEntry {
     id: number
@@ -46,4 +37,17 @@ export interface CustomerLedgerEntry {
     invoice_number?: string | null
     created_at: string
     balance_after: number
+}
+
+
+export type SettlementPaymentMethod = 'cash' | 'card' | 'transfer'
+
+export interface CreditSettlementInput {
+    customer_id: number
+    amount: number
+    shift_id: number
+    user_id: number
+    method: SettlementPaymentMethod
+    bank_card_id?: number
+    target_invoice_ids?: number[]
 }

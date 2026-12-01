@@ -61,6 +61,7 @@ export class CreditService {
      * Receive payment for credit settlement.
      * Supports both specific invoice selection and FIFO (oldest first).
      */
+
     receiveCreditPayment(input: CreditSettlementInput): ServiceResult<ReceivePaymentResult> {
         try {
             const customer = models.customer!.findById(input.customer_id)
@@ -105,9 +106,9 @@ export class CreditService {
                 new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
             )
 
-            // Create the payment record first
+            // Create the payment record first (invoice_id can now be null for settlements)
             const paymentId = models.payment!.create({
-                invoice_id: null,
+                invoice_id: null,  // Settlement payments don't belong to a specific invoice
                 customer_id: input.customer_id,
                 amount: input.amount,
                 method: input.method,
@@ -116,6 +117,8 @@ export class CreditService {
                 payment_purpose: 'credit_settlement',
                 notes: `Credit settlement payment`
             })
+
+            console.log(`💰 Created settlement payment #${paymentId} for ${input.amount}`)
 
             // Distribute payment across invoices
             let remainingAmount = input.amount
@@ -127,17 +130,20 @@ export class CreditService {
                 const settleAmount = Math.min(remainingAmount, invoice.remaining)
 
                 // Record in invoice_credit_payments
-                models.invoiceCreditPayment!.create({
+                const icpId = models.invoiceCreditPayment!.create({
                     invoice_id: invoice.invoice_id,
                     payment_id: paymentId,
                     amount: settleAmount
                 })
+
+                console.log(`📝 Created invoice_credit_payment #${icpId}: invoice=${invoice.invoice_id}, amount=${settleAmount}`)
 
                 // Update invoice credit status
                 const currentInvoice = models.invoice!.findById(invoice.invoice_id)
                 if (currentInvoice) {
                     const newPaidCredit = (currentInvoice.paid_credit ?? 0) + settleAmount
                     models.invoice!.updateCreditStatus(invoice.invoice_id, newPaidCredit)
+                    console.log(`🔄 Updated invoice ${invoice.invoice_id}: paid_credit=${newPaidCredit}`)
                 }
 
                 settledInvoices.push({
@@ -152,6 +158,7 @@ export class CreditService {
 
             // Update customer credit balance
             models.customer!.updateCredit(input.customer_id, -input.amount)
+            console.log(`👤 Updated customer ${input.customer_id} credit balance`)
 
             // Record transaction in ledger
             models.customerTransaction!.create({
@@ -166,6 +173,8 @@ export class CreditService {
             const updatedCustomer = models.customer!.findById(input.customer_id)
             const remainingCredit = updatedCustomer?.credit ?? 0
 
+            console.log(`✅ Settlement complete. Remaining credit: ${remainingCredit}`)
+
             return {
                 success: true,
                 data: {
@@ -176,6 +185,7 @@ export class CreditService {
                 }
             }
         } catch (error) {
+            console.error('❌ receiveCreditPayment error:', error)
             return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
         }
     }

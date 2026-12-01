@@ -30,7 +30,11 @@ import type {
   CreateInvoiceItemInput,
   CreatePaymentInput,
   ShiftReport,
-  GenerateShiftReportInput
+  GenerateShiftReportInput,
+  CreditSettlementInput,
+  CustomerTransaction,
+  CustomerLedgerEntry,
+  CreditInvoiceInfo
 } from '../shared/types'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
 
@@ -315,6 +319,49 @@ export interface BackupApi {
   export(exportPath: string): Promise<ServiceResult<BackupInfo>>
 }
 
+
+export interface ReceivePaymentResult {
+  payment_id: number
+  settled_amount: number
+  remaining_customer_credit: number
+  settled_invoices: Array<{
+    invoice_id: number
+    invoice_number: string
+    settled_amount: number
+    remaining: number
+  }>
+}
+export interface CreditApi {
+  getCreditInvoices(customerId: number): Promise<ServiceResult<CreditInvoiceInfo[]>>
+  getCustomerLedger(customerId: number): Promise<ServiceResult<CustomerLedgerEntry[]>>
+  getCustomerBalance(customerId: number): Promise<ServiceResult<{ credit: number }>>
+  receivePayment(input: CreditSettlementInput): Promise<ServiceResult<ReceivePaymentResult>>
+  getSettlementsByShift(shiftId: number): Promise<
+    ServiceResult<{
+      total_amount: number
+      count: number
+      payments: Array<{
+        payment_id: number
+        customer_id: number
+        customer_name: string
+        amount: number
+        method: string
+        created_at: string
+      }>
+    }>
+  >
+  getDebtors(): Promise<
+    ServiceResult<
+      Array<
+        Customer & {
+          id: number
+          outstanding_invoices: number
+        }
+      >
+    >
+  >
+}
+
 declare global {
   interface Window {
     api: Api
@@ -336,4 +383,5 @@ export interface Api {
   scale: ScaleApi
   settings: SettingsApi
   backup: BackupApi
+  credit: CreditApi
 }

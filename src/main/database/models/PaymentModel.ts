@@ -34,11 +34,72 @@ export class PaymentModel extends BaseModel {
     this.db.exec(`CREATE INDEX IF NOT EXISTS idx_payments_purpose ON payments(payment_purpose)`)
 
     // Migration: add payment_purpose if not exists
-    const columns = this._rawQuery<{ name: string }>(`PRAGMA table_info(payments)`)
-    const columnNames = columns.map(c => c.name)
+    const columns = this._rawQuery<{ name: string; notnull: number; dflt_value: string | null }>(
+      `PRAGMA table_info(payments)`
+    )
 
-    if (!columnNames.includes('payment_purpose')) {
+    const hasPaymentPurpose = columns.find(c => c.name === 'payment_purpose')
+    if (!hasPaymentPurpose) {
       this.db.exec(`ALTER TABLE payments ADD COLUMN payment_purpose TEXT DEFAULT 'new_invoice'`)
+    }
+
+    // Migration: make invoice_id nullable if it's NOT NULL
+    const invoiceIdCol = columns.find(c => c.name === 'invoice_id')
+    if (invoiceIdCol && invoiceIdCol.notnull === 1) {
+      console.log('⚠️ Migrating payments table to make invoice_id nullable...')
+
+      try {
+        const migrate = this.db.transaction(() => {
+          // Create new table with nullable invoice_id
+          this.db.exec(`
+            CREATE TABLE payments_new (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              invoice_id INTEGER,
+              customer_id INTEGER,
+              amount REAL NOT NULL DEFAULT 0,
+              method TEXT NOT NULL DEFAULT 'cash',
+              bank_card_id INTEGER,
+              trace_number TEXT,
+              card_number_masked TEXT,
+              is_credit INTEGER DEFAULT 0,
+              payment_purpose TEXT DEFAULT 'new_invoice',
+              notes TEXT,
+              created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+              FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE,
+              FOREIGN KEY (customer_id) REFERENCES customers(id),
+              FOREIGN KEY (bank_card_id) REFERENCES bank_cards(id)
+            )
+          `)
+
+          // Copy all data
+          this.db.exec(`
+            INSERT INTO payments_new 
+            SELECT id, invoice_id, customer_id, amount, method, bank_card_id, 
+                   trace_number, card_number_masked, is_credit, 
+                   COALESCE(payment_purpose, 'new_invoice'), notes, created_at
+            FROM payments
+          `)
+
+          // Drop old table
+          this.db.exec(`DROP TABLE payments`)
+
+          // Rename new table
+          this.db.exec(`ALTER TABLE payments_new RENAME TO payments`)
+
+          // Recreate indexes
+          this.db.exec(`CREATE INDEX idx_payments_invoice ON payments(invoice_id)`)
+          this.db.exec(`CREATE INDEX idx_payments_customer ON payments(customer_id)`)
+          this.db.exec(`CREATE INDEX idx_payments_method ON payments(method)`)
+          this.db.exec(`CREATE INDEX idx_payments_bank_card ON payments(bank_card_id)`)
+          this.db.exec(`CREATE INDEX idx_payments_purpose ON payments(payment_purpose)`)
+        })
+
+        migrate()
+        console.log('✅ Migration complete: invoice_id is now nullable')
+      } catch (error) {
+        console.error('❌ Migration failed:', error)
+        throw error
+      }
     }
   }
 
@@ -72,29 +133,47 @@ export class PaymentModel extends BaseModel {
     )
   }
 
-  // New: Find settlement payments by shift
   findSettlementsByShift(shiftId: number): Payment[] {
+    const shift = this._rawQueryOne<{ start_time: string; end_time: string | null }>(
+      `SELECT start_time, end_time FROM shifts WHERE id = ?`,
+      [shiftId]
+    )
+
+    if (!shift) return []
+
+    const endTime = shift.end_time ?? new Date().toISOString()
+
     return this._rawQuery<Payment>(
       `
-      SELECT p.* FROM payments p
-      INNER JOIN invoices i ON p.invoice_id = i.id
-      WHERE i.shift_id = ? AND p.payment_purpose = 'credit_settlement'
-      ORDER BY p.created_at
-      `,
-      [shiftId]
+    SELECT p.* FROM payments p
+    WHERE p.payment_purpose = 'credit_settlement'
+      AND p.created_at >= ?
+      AND p.created_at <= ?
+    ORDER BY p.created_at ASC
+    `,
+      [shift.start_time, endTime]
     )
   }
 
-  // New: Get total settlement amount by shift
   getSettlementTotalByShift(shiftId: number): number {
+    const shift = this._rawQueryOne<{ start_time: string; end_time: string | null }>(
+      `SELECT start_time, end_time FROM shifts WHERE id = ?`,
+      [shiftId]
+    )
+
+    if (!shift) return 0
+
+    const endTime = shift.end_time ?? new Date().toISOString()
+
     const result = this._rawQueryOne<{ total: number }>(
       `
-      SELECT COALESCE(SUM(p.amount), 0) as total
-      FROM payments p
-      INNER JOIN invoices i ON p.invoice_id = i.id
-      WHERE i.shift_id = ? AND p.payment_purpose = 'credit_settlement'
-      `,
-      [shiftId]
+    SELECT COALESCE(SUM(p.amount), 0) as total
+    FROM payments p
+    WHERE p.payment_purpose = 'credit_settlement'
+      AND p.created_at >= ?
+      AND p.created_at <= ?
+    `,
+      [shift.start_time, endTime]
     )
     return result?.total ?? 0
   }

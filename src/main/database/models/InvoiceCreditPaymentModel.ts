@@ -125,25 +125,23 @@ export class InvoiceCreditPaymentModel extends BaseModel {
             created_at: string
         }>(
             `
-      SELECT 
-        i.id as invoice_id,
-        i.invoice_number,
-        i.total,
-        COALESCE(SUM(icp.amount), 0) as paid,
-        MAX(0, i.total - COALESCE(SUM(icp.amount), 0)) as remaining,
-        i.created_at
-      FROM invoices i
-      LEFT JOIN invoice_credit_payments icp ON i.id = icp.invoice_id
-      WHERE i.customer_id = ? 
-        AND i.status = 'completed'
-        AND EXISTS (
-          SELECT 1 FROM payments p 
-          WHERE p.invoice_id = i.id AND p.is_credit = 1
-        )
-      GROUP BY i.id
-      HAVING remaining > 0
-      ORDER BY i.created_at ASC
-      `,
+    SELECT 
+      i.id as invoice_id,
+      i.invoice_number,
+      i.total,
+      COALESCE(i.paid_credit, 0) as paid,
+      COALESCE(i.remaining_credit, 0) as remaining,
+      i.created_at
+    FROM invoices i
+    WHERE i.customer_id = ? 
+      AND i.status = 'completed'
+      AND COALESCE(i.remaining_credit, 0) > 0.001
+      AND EXISTS (
+        SELECT 1 FROM payments p 
+        WHERE p.invoice_id = i.id AND p.is_credit = 1
+      )
+    ORDER BY i.created_at ASC
+    `,
             [customerId]
         )
     }
