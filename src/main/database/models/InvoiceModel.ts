@@ -103,19 +103,6 @@ export class InvoiceModel extends BaseModel {
     )
   }
 
-  findCreditInvoicesByCustomer(customerId: number): Invoice[] {
-    return this._rawQuery<Invoice>(
-      `
-      SELECT * FROM invoices
-      WHERE customer_id = ?
-        AND status = 'completed'
-        AND remaining_credit > 0
-      ORDER BY created_at ASC
-      `,
-      [customerId]
-    )
-  }
-
   findCreditInvoicesByShift(shiftId: number): Invoice[] {
     return this._rawQuery<Invoice>(
       `
@@ -237,15 +224,28 @@ export class InvoiceModel extends BaseModel {
     }
   }
 
+  findCreditInvoicesByCustomer(customerId: number): Invoice[] {
+    return this._rawQuery<Invoice>(
+      `
+    SELECT * FROM invoices
+    WHERE customer_id = ?
+      AND status = 'completed'
+      AND remaining_credit > 0
+    ORDER BY created_at ASC
+    `,
+      [customerId]
+    )
+  }
+
   getMiscellaneousSalesByShift(shiftId: number): number {
     const result = this._rawQueryOne<{ total: number }>(
       `
-      SELECT COALESCE(SUM(total), 0) as total
-      FROM invoices
-      WHERE shift_id = ? 
-        AND status = 'completed' 
-        AND sale_type = 'miscellaneous'
-      `,
+    SELECT COALESCE(SUM(total), 0) as total
+    FROM invoices
+    WHERE shift_id = ?
+      AND status = 'completed'
+      AND sale_type = 'miscellaneous'
+    `,
       [shiftId]
     )
     return result?.total ?? 0
@@ -254,14 +254,45 @@ export class InvoiceModel extends BaseModel {
   getNonPrintedSalesByShift(shiftId: number): number {
     const result = this._rawQueryOne<{ total: number }>(
       `
-      SELECT COALESCE(SUM(total), 0) as total
-      FROM invoices
-      WHERE shift_id = ? 
-        AND status = 'completed' 
-        AND sale_type = 'non_printed'
-      `,
+    SELECT COALESCE(SUM(total), 0) as total
+    FROM invoices
+    WHERE shift_id = ?
+      AND status = 'completed'
+      AND sale_type = 'non_printed'
+    `,
       [shiftId]
     )
     return result?.total ?? 0
+  }
+
+  getSalesSummaryByShift(shiftId: number): {
+    normal: number
+    miscellaneous: number
+    non_printed: number
+    total: number
+  } {
+    const result = this._rawQueryOne<{
+      normal: number
+      miscellaneous: number
+      non_printed: number
+    }>(`
+    SELECT
+      COALESCE(SUM(CASE WHEN sale_type = 'normal' THEN total ELSE 0 END), 0) as normal,
+      COALESCE(SUM(CASE WHEN sale_type = 'miscellaneous' THEN total ELSE 0 END), 0) as miscellaneous,
+      COALESCE(SUM(CASE WHEN sale_type = 'non_printed' THEN total ELSE 0 END), 0) as non_printed
+    FROM invoices
+    WHERE shift_id = ? AND status = 'completed'
+  `, [shiftId])
+
+    const normal = result?.normal ?? 0
+    const miscellaneous = result?.miscellaneous ?? 0
+    const non_printed = result?.non_printed ?? 0
+
+    return {
+      normal,
+      miscellaneous,
+      non_printed,
+      total: normal + miscellaneous + non_printed
+    }
   }
 }

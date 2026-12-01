@@ -1,5 +1,5 @@
 import { BaseModel } from '../BaseModel'
-import type { Customer, CreateCustomerInput, UpdateCustomerInput } from '../../../shared/types'
+import type { Customer, CreateCustomerInput, UpdateCustomerInput, CustomerLedgerEntry, CustomerTransaction } from '../../../shared/types'
 
 export class CustomerModel extends BaseModel {
   get tableName(): string {
@@ -131,5 +131,31 @@ export class CustomerModel extends BaseModel {
 
   deleteById(id: number): void {
     this._delete(id)
+  }
+
+  getCustomerLedger(customerId: number): CustomerLedgerEntry[] {
+    // Combine transactions with running balance
+    const transactions = this._rawQuery<CustomerTransaction>(
+      `
+    SELECT * FROM customer_transactions
+    WHERE customer_id = ?
+    ORDER BY created_at ASC, id ASC
+    `,
+      [customerId]
+    )
+
+    let balance = 0
+    return transactions.map(t => {
+      balance += t.amount
+      return {
+        id: t.id!,
+        type: t.type,
+        amount: t.amount,
+        description: t.description ?? null,
+        invoice_number: null, // Will be enriched by service layer
+        created_at: t.created_at!,
+        balance_after: balance
+      }
+    })
   }
 }
