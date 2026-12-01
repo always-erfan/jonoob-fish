@@ -8,6 +8,7 @@ import type {
   CreateInvoiceItemInput,
   CreatePaymentInput
 } from '../../shared/types'
+import { creditService } from './credit.service'
 
 export interface CompleteInvoiceData {
   invoice_id: number
@@ -193,7 +194,6 @@ export class InvoiceService {
         return { success: false, error: 'Invoice has no items' }
       }
 
-      // Check stock availability for all items
       for (const item of items) {
         const product = models.product!.findById(item.product_id)
         if (!product) {
@@ -207,7 +207,6 @@ export class InvoiceService {
         }
       }
 
-      // FIX: Calculate credit amount from payments directly
       const totalPaid = data.payments.reduce((sum, p) => sum + p.amount, 0)
       const creditAmount = data.payments
         .filter(p => p.method === 'credit' || p.is_credit === 1)
@@ -215,7 +214,6 @@ export class InvoiceService {
 
       const expectedTotal = data.totals.total
 
-      // FIX: totalPaid should equal expectedTotal (credit is included in totalPaid)
       if (totalPaid !== expectedTotal) {
         return {
           success: false,
@@ -223,7 +221,6 @@ export class InvoiceService {
         }
       }
 
-      // Credit requires a customer
       if (creditAmount > 0 && !invoice.customer_id) {
         return {
           success: false,
@@ -231,10 +228,18 @@ export class InvoiceService {
         }
       }
 
-      // Complete the invoice
+      // Complete the invoice with totals
       models.invoice!.complete(data.invoice_id, data.totals)
 
-      // Reduce stock and record movements for each item
+      // If there's credit, set the remaining_credit on invoice
+      if (creditAmount > 0 && invoice.customer_id) {
+        models.invoice!.updateById(data.invoice_id, {
+          remaining_credit: creditAmount,
+          paid_credit: 0
+        })
+      }
+
+      // Reduce stock and record movements
       for (const item of items) {
         models.product!.reduceStock(item.product_id, item.quantity)
 
@@ -252,13 +257,20 @@ export class InvoiceService {
         models.payment!.create({
           ...payment,
           invoice_id: data.invoice_id,
-          customer_id: invoice.customer_id ?? null
+          customer_id: invoice.customer_id ?? null,
+          payment_purpose: 'new_invoice'
         })
       }
 
-      // FIX: Update customer credit using calculated creditAmount
+      // Update customer credit and record in ledger
       if (creditAmount > 0 && invoice.customer_id) {
-        models.customer!.updateCredit(invoice.customer_id, creditAmount)
+        creditService.addCredit({
+          customer_id: invoice.customer_id,
+          amount: creditAmount,
+          invoice_id: data.invoice_id,
+          shift_id: invoice.shift_id,
+          user_id: invoice.user_id
+        })
       }
 
       // Log activity
@@ -268,7 +280,7 @@ export class InvoiceService {
         action: 'COMPLETE_INVOICE',
         entity_type: 'invoice',
         entity_id: data.invoice_id,
-        details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}, Credit: ${creditAmount}`
+        details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}, Discount: ${data.totals.discount}, Credit: ${creditAmount}`
       })
 
       return { success: true }

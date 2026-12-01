@@ -10,7 +10,7 @@ export class PaymentModel extends BaseModel {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS payments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        invoice_id INTEGER NOT NULL,
+        invoice_id INTEGER,
         customer_id INTEGER,
         amount REAL NOT NULL DEFAULT 0,
         method TEXT NOT NULL DEFAULT 'cash',
@@ -18,6 +18,7 @@ export class PaymentModel extends BaseModel {
         trace_number TEXT,
         card_number_masked TEXT,
         is_credit INTEGER DEFAULT 0,
+        payment_purpose TEXT DEFAULT 'new_invoice',
         notes TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE,
@@ -26,60 +27,76 @@ export class PaymentModel extends BaseModel {
       )
     `)
 
-    this.db.exec(`
-      CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id)
-    `)
-    this.db.exec(`
-      CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id)
-    `)
-    this.db.exec(`
-      CREATE INDEX IF NOT EXISTS idx_payments_method ON payments(method)
-    `)
-    this.db.exec(`
-      CREATE INDEX IF NOT EXISTS idx_payments_bank_card ON payments(bank_card_id)
-    `)
+    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id)`)
+    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id)`)
+    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_payments_method ON payments(method)`)
+    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_payments_bank_card ON payments(bank_card_id)`)
+    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_payments_purpose ON payments(payment_purpose)`)
+
+    // Migration: add payment_purpose if not exists
+    const columns = this._rawQuery<{ name: string }>(`PRAGMA table_info(payments)`)
+    const columnNames = columns.map(c => c.name)
+
+    if (!columnNames.includes('payment_purpose')) {
+      this.db.exec(`ALTER TABLE payments ADD COLUMN payment_purpose TEXT DEFAULT 'new_invoice'`)
+    }
   }
 
+
   findAll(): Payment[] {
-    return this._rawQuery<Payment>(`
-      SELECT * FROM payments ORDER BY created_at DESC
-    `)
+    return this._rawQuery<Payment>(`SELECT * FROM payments ORDER BY created_at DESC`)
   }
 
   findById(id: number): Payment | undefined {
-    return this._rawQueryOne<Payment>(
-      `
-      SELECT * FROM payments WHERE id = ?
-    `,
-      [id]
-    )
+    return this._rawQueryOne<Payment>(`SELECT * FROM payments WHERE id = ?`, [id])
   }
 
   findByInvoice(invoiceId: number): Payment[] {
     return this._rawQuery<Payment>(
-      `
-      SELECT * FROM payments WHERE invoice_id = ? ORDER BY created_at
-    `,
+      `SELECT * FROM payments WHERE invoice_id = ? ORDER BY created_at`,
       [invoiceId]
     )
   }
 
   findByCustomer(customerId: number): Payment[] {
     return this._rawQuery<Payment>(
-      `
-      SELECT * FROM payments WHERE customer_id = ? ORDER BY created_at DESC
-    `,
+      `SELECT * FROM payments WHERE customer_id = ? ORDER BY created_at DESC`,
       [customerId]
     )
   }
 
   findByBankCard(bankCardId: number): Payment[] {
     return this._rawQuery<Payment>(
-      `
-      SELECT * FROM payments WHERE bank_card_id = ? ORDER BY created_at DESC
-    `,
+      `SELECT * FROM payments WHERE bank_card_id = ? ORDER BY created_at DESC`,
       [bankCardId]
     )
+  }
+
+  // New: Find settlement payments by shift
+  findSettlementsByShift(shiftId: number): Payment[] {
+    return this._rawQuery<Payment>(
+      `
+      SELECT p.* FROM payments p
+      INNER JOIN invoices i ON p.invoice_id = i.id
+      WHERE i.shift_id = ? AND p.payment_purpose = 'credit_settlement'
+      ORDER BY p.created_at
+      `,
+      [shiftId]
+    )
+  }
+
+  // New: Get total settlement amount by shift
+  getSettlementTotalByShift(shiftId: number): number {
+    const result = this._rawQueryOne<{ total: number }>(
+      `
+      SELECT COALESCE(SUM(p.amount), 0) as total
+      FROM payments p
+      INNER JOIN invoices i ON p.invoice_id = i.id
+      WHERE i.shift_id = ? AND p.payment_purpose = 'credit_settlement'
+      `,
+      [shiftId]
+    )
+    return result?.total ?? 0
   }
 
   create(data: CreatePaymentInput): number {
@@ -98,20 +115,11 @@ export class PaymentModel extends BaseModel {
   }
 
   deleteByInvoice(invoiceId: number): void {
-    this._rawExecute(
-      `
-      DELETE FROM payments WHERE invoice_id = ?
-    `,
-      [invoiceId]
-    )
+    this._rawExecute(`DELETE FROM payments WHERE invoice_id = ?`, [invoiceId])
   }
 
   getTotalByMethod(method: string, startDate?: string, endDate?: string): number {
-    let sql = `
-      SELECT COALESCE(SUM(amount), 0) as total
-      FROM payments
-      WHERE method = ?
-    `
+    let sql = `SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE method = ?`
     const params: any[] = [method]
 
     if (startDate && endDate) {
@@ -124,11 +132,7 @@ export class PaymentModel extends BaseModel {
   }
 
   getTotalByBankCard(bankCardId: number, startDate?: string, endDate?: string): number {
-    let sql = `
-      SELECT COALESCE(SUM(amount), 0) as total
-      FROM payments
-      WHERE bank_card_id = ?
-    `
+    let sql = `SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE bank_card_id = ?`
     const params: any[] = [bankCardId]
 
     if (startDate && endDate) {
@@ -139,6 +143,7 @@ export class PaymentModel extends BaseModel {
     const result = this._rawQueryOne<{ total: number }>(sql, params)
     return result?.total ?? 0
   }
+
   getCashTotalByShift(shiftId: number): number {
     const result = this._rawQueryOne<{ total: number }>(`
       SELECT COALESCE(SUM(p.amount), 0) as total
@@ -180,6 +185,7 @@ export class PaymentModel extends BaseModel {
     card: number
     credit: number
     transfer: number
+    settlement: number
     total: number
   } {
     const result = this._rawQueryOne<{
@@ -187,12 +193,14 @@ export class PaymentModel extends BaseModel {
       card: number
       credit: number
       transfer: number
+      settlement: number
     }>(`
       SELECT
-        COALESCE(SUM(CASE WHEN p.method = 'cash' THEN p.amount ELSE 0 END), 0) as cash,
-        COALESCE(SUM(CASE WHEN p.method = 'card' THEN p.amount ELSE 0 END), 0) as card,
-        COALESCE(SUM(CASE WHEN p.method = 'credit' OR p.is_credit = 1 THEN p.amount ELSE 0 END), 0) as credit,
-        COALESCE(SUM(CASE WHEN p.method = 'transfer' THEN p.amount ELSE 0 END), 0) as transfer
+        COALESCE(SUM(CASE WHEN p.method = 'cash' AND p.payment_purpose = 'new_invoice' THEN p.amount ELSE 0 END), 0) as cash,
+        COALESCE(SUM(CASE WHEN p.method = 'card' AND p.payment_purpose = 'new_invoice' THEN p.amount ELSE 0 END), 0) as card,
+        COALESCE(SUM(CASE WHEN (p.method = 'credit' OR p.is_credit = 1) AND p.payment_purpose = 'new_invoice' THEN p.amount ELSE 0 END), 0) as credit,
+        COALESCE(SUM(CASE WHEN p.method = 'transfer' AND p.payment_purpose = 'new_invoice' THEN p.amount ELSE 0 END), 0) as transfer,
+        COALESCE(SUM(CASE WHEN p.payment_purpose = 'credit_settlement' THEN p.amount ELSE 0 END), 0) as settlement
       FROM payments p
       JOIN invoices i ON p.invoice_id = i.id
       WHERE i.shift_id = ? AND i.status = 'completed'
@@ -202,13 +210,15 @@ export class PaymentModel extends BaseModel {
     const card = result?.card ?? 0
     const credit = result?.credit ?? 0
     const transfer = result?.transfer ?? 0
+    const settlement = result?.settlement ?? 0
 
     return {
       cash,
       card,
       credit,
       transfer,
-      total: cash + card + credit + transfer
+      settlement,
+      total: cash + card + credit + transfer + settlement
     }
   }
 }

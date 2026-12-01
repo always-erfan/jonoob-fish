@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { CartItem } from './CartItem'
 import { useCartStore } from '@/stores/cartStore'
 import { ShoppingCart, Trash2 } from 'lucide-react'
@@ -9,7 +10,7 @@ interface CartProps {
 }
 
 export function Cart({ onCheckout }: CartProps) {
-    const { items, totalAmount, clearCart } = useCartStore()
+    const { items, totalAmount, subtotalAmount, totalDiscount, clearCart } = useCartStore()
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('fa-IR').format(price)
@@ -22,6 +23,7 @@ export function Cart({ onCheckout }: CartProps) {
                     <CardTitle className="flex items-center gap-2">
                         <ShoppingCart className="h-5 w-5" />
                         سبد خرید
+                        <Badge variant="secondary">{items.length}</Badge>
                     </CardTitle>
                     {items.length > 0 && (
                         <Button variant="ghost" size="sm" onClick={clearCart}>
@@ -45,8 +47,23 @@ export function Cart({ onCheckout }: CartProps) {
                 )}
             </CardContent>
             <CardFooter className="flex-col gap-3 border-t pt-3">
-                <div className="flex items-center justify-between w-full">
-                    <span className="text-sm font-medium">مجموع:</span>
+                {/* Subtotal & Discount */}
+                {totalDiscount > 0 && (
+                    <div className="w-full space-y-2 text-sm">
+                        <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">جمع کل:</span>
+                            <span>{formatPrice(subtotalAmount)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-destructive">
+                            <span>تخفیف:</span>
+                            <span>-{formatPrice(totalDiscount)}</span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Total */}
+                <div className="flex items-center justify-between w-full pt-2 border-t">
+                    <span className="text-sm font-medium">مبلغ قابل پرداخت:</span>
                     <span className="text-2xl font-bold text-primary">{formatPrice(totalAmount)}</span>
                 </div>
                 <Button

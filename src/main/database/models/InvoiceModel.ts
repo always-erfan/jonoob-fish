@@ -17,6 +17,9 @@ export class InvoiceModel extends BaseModel {
         subtotal REAL DEFAULT 0,
         discount REAL DEFAULT 0,
         total REAL DEFAULT 0,
+        paid_credit REAL DEFAULT 0,
+        remaining_credit REAL DEFAULT 0,
+        sale_type TEXT DEFAULT 'normal',
         status TEXT DEFAULT 'draft',
         notes TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -39,8 +42,26 @@ export class InvoiceModel extends BaseModel {
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_invoices_number ON invoices(invoice_number)
     `)
-  }
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_invoices_sale_type ON invoices(sale_type)
+    `)
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_invoices_remaining_credit ON invoices(remaining_credit)
+    `)
 
+    const columns = this._rawQuery<{ name: string }>(`PRAGMA table_info(invoices)`)
+    const columnNames = columns.map(c => c.name)
+
+    if (!columnNames.includes('paid_credit')) {
+      this.db.exec(`ALTER TABLE invoices ADD COLUMN paid_credit REAL DEFAULT 0`)
+    }
+    if (!columnNames.includes('remaining_credit')) {
+      this.db.exec(`ALTER TABLE invoices ADD COLUMN remaining_credit REAL DEFAULT 0`)
+    }
+    if (!columnNames.includes('sale_type')) {
+      this.db.exec(`ALTER TABLE invoices ADD COLUMN sale_type TEXT DEFAULT 'normal'`)
+    }
+  }
   findAll(): Invoice[] {
     return this._rawQuery<Invoice>(`
       SELECT * FROM invoices ORDER BY created_at DESC
@@ -49,49 +70,48 @@ export class InvoiceModel extends BaseModel {
 
   findById(id: number): Invoice | undefined {
     return this._rawQueryOne<Invoice>(
-      `
-      SELECT * FROM invoices WHERE id = ?
-    `,
+      `SELECT * FROM invoices WHERE id = ?`,
       [id]
     )
   }
 
   findByNumber(invoiceNumber: string): Invoice | undefined {
     return this._rawQueryOne<Invoice>(
-      `
-      SELECT * FROM invoices WHERE invoice_number = ?
-    `,
+      `SELECT * FROM invoices WHERE invoice_number = ?`,
       [invoiceNumber]
     )
   }
 
   findByShift(shiftId: number): Invoice[] {
     return this._rawQuery<Invoice>(
-      `
-      SELECT * FROM invoices WHERE shift_id = ? ORDER BY created_at
-    `,
+      `SELECT * FROM invoices WHERE shift_id = ? ORDER BY created_at`,
       [shiftId]
     )
   }
 
   findCompletedByShift(shiftId: number): Invoice[] {
     return this._rawQuery<Invoice>(
-      `
-      SELECT * FROM invoices
-      WHERE shift_id = ? AND status = 'completed'
-      ORDER BY created_at
-    `,
+      `SELECT * FROM invoices WHERE shift_id = ? AND status = 'completed' ORDER BY created_at`,
       [shiftId]
     )
   }
 
   findVoidedByShift(shiftId: number): Invoice[] {
     return this._rawQuery<Invoice>(
+      `SELECT * FROM invoices WHERE shift_id = ? AND status = 'voided' ORDER BY created_at`,
+      [shiftId]
+    )
+  }
+
+  findCreditInvoicesByShift(shiftId: number): Invoice[] {
+    return this._rawQuery<Invoice>(
       `
       SELECT * FROM invoices
-      WHERE shift_id = ? AND status = 'voided'
+      WHERE shift_id = ?
+        AND status = 'completed'
+        AND remaining_credit > 0
       ORDER BY created_at
-    `,
+      `,
       [shiftId]
     )
   }
@@ -103,7 +123,7 @@ export class InvoiceModel extends BaseModel {
       WHERE invoice_number LIKE ? OR notes LIKE ?
       ORDER BY created_at DESC
       LIMIT 50
-    `,
+      `,
       [`%${query}%`, `%${query}%`]
     )
   }
@@ -111,9 +131,7 @@ export class InvoiceModel extends BaseModel {
   getNextInvoiceNumber(): string {
     const year = new Date().getFullYear()
     const result = this._rawQueryOne<{ count: number }>(
-      `
-      SELECT COUNT(*) as count FROM invoices WHERE invoice_number LIKE ?
-    `,
+      `SELECT COUNT(*) as count FROM invoices WHERE invoice_number LIKE ?`,
       [`INV-${year}-%`]
     )
 
@@ -129,6 +147,9 @@ export class InvoiceModel extends BaseModel {
       subtotal: 0,
       discount: 0,
       total: 0,
+      paid_credit: 0,
+      remaining_credit: 0,
+      sale_type: 'normal',
       status: 'draft',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
@@ -140,6 +161,18 @@ export class InvoiceModel extends BaseModel {
     this._update(invoiceId, {
       ...totals,
       status: 'completed',
+      updated_at: new Date().toISOString()
+    })
+  }
+
+  updateCreditStatus(invoiceId: number, paidCredit: number): void {
+    const invoice = this.findById(invoiceId)
+    if (!invoice) return
+
+    const remaining = Math.max(0, invoice.total - paidCredit)
+    this._update(invoiceId, {
+      paid_credit: paidCredit,
+      remaining_credit: remaining,
       updated_at: new Date().toISOString()
     })
   }
@@ -179,7 +212,7 @@ export class InvoiceModel extends BaseModel {
         COALESCE(SUM(total), 0) as total
       FROM invoices
       WHERE shift_id = ? AND status = 'completed'
-    `,
+      `,
       [shiftId]
     )
 
@@ -188,6 +221,78 @@ export class InvoiceModel extends BaseModel {
       total_subtotal: result?.subtotal ?? 0,
       total_discount: result?.discount ?? 0,
       total_sales: result?.total ?? 0
+    }
+  }
+
+  findCreditInvoicesByCustomer(customerId: number): Invoice[] {
+    return this._rawQuery<Invoice>(
+      `
+    SELECT * FROM invoices
+    WHERE customer_id = ?
+      AND status = 'completed'
+      AND remaining_credit > 0
+    ORDER BY created_at ASC
+    `,
+      [customerId]
+    )
+  }
+
+  getMiscellaneousSalesByShift(shiftId: number): number {
+    const result = this._rawQueryOne<{ total: number }>(
+      `
+    SELECT COALESCE(SUM(total), 0) as total
+    FROM invoices
+    WHERE shift_id = ?
+      AND status = 'completed'
+      AND sale_type = 'miscellaneous'
+    `,
+      [shiftId]
+    )
+    return result?.total ?? 0
+  }
+
+  getNonPrintedSalesByShift(shiftId: number): number {
+    const result = this._rawQueryOne<{ total: number }>(
+      `
+    SELECT COALESCE(SUM(total), 0) as total
+    FROM invoices
+    WHERE shift_id = ?
+      AND status = 'completed'
+      AND sale_type = 'non_printed'
+    `,
+      [shiftId]
+    )
+    return result?.total ?? 0
+  }
+
+  getSalesSummaryByShift(shiftId: number): {
+    normal: number
+    miscellaneous: number
+    non_printed: number
+    total: number
+  } {
+    const result = this._rawQueryOne<{
+      normal: number
+      miscellaneous: number
+      non_printed: number
+    }>(`
+    SELECT
+      COALESCE(SUM(CASE WHEN sale_type = 'normal' THEN total ELSE 0 END), 0) as normal,
+      COALESCE(SUM(CASE WHEN sale_type = 'miscellaneous' THEN total ELSE 0 END), 0) as miscellaneous,
+      COALESCE(SUM(CASE WHEN sale_type = 'non_printed' THEN total ELSE 0 END), 0) as non_printed
+    FROM invoices
+    WHERE shift_id = ? AND status = 'completed'
+  `, [shiftId])
+
+    const normal = result?.normal ?? 0
+    const miscellaneous = result?.miscellaneous ?? 0
+    const non_printed = result?.non_printed ?? 0
+
+    return {
+      normal,
+      miscellaneous,
+      non_printed,
+      total: normal + miscellaneous + non_printed
     }
   }
 }

@@ -48,7 +48,7 @@ interface PaymentModalProps {
 }
 
 export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps) {
-    const { items, totalAmount } = useCartStore()
+    const { items, totalAmount, subtotalAmount, totalDiscount } = useCartStore()
     const [customer, setCustomer] = useState<Customer | null>(null)
     const [showCustomerSelect, setShowCustomerSelect] = useState(false)
     const [bankCards, setBankCards] = useState<BankCard[]>([])
@@ -65,7 +65,6 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
 
     useEffect(() => {
         loadBankCards()
-        // Set initial payment amount to total
         setPayments([{
             id: '1',
             method: 'cash',
@@ -115,19 +114,16 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
     }
 
     const handleComplete = async () => {
-        // Calculate total paid and credit amount separately
         const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0)
         const creditAmount = payments
             .filter(p => p.method === 'credit')
             .reduce((sum, p) => sum + p.amount, 0)
 
-        // Validate: total paid should equal total amount (credit is part of paid)
         if (totalPaid !== totalAmount) {
             toast.error(`مبلغ پرداختی (${formatPrice(totalPaid)}) با مبلغ کل (${formatPrice(totalAmount)}) مطابقت ندارد`)
             return
         }
 
-        // Credit requires a customer
         if (creditAmount > 0 && !customer) {
             toast.error('برای ثبت نسیه باید یک مشتری انتخاب کنید')
             return
@@ -161,7 +157,7 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                     product_name: item.name,
                     quantity: item.cartQuantity,
                     unit_price: item.sale_price,
-                    discount: 0,
+                    discount: item.discount,
                     total: item.cartTotal,
                 })
 
@@ -181,16 +177,14 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                 customer_id: customer?.id ?? null,
             }))
 
-            // FIX: Remove customer_credit_amount, backend calculates it from payments
             const completeSuccess = await invoiceService.complete({
                 invoice_id: invoice.id,
                 totals: {
-                    subtotal: totalAmount,
-                    discount: 0,
+                    subtotal: subtotalAmount,
+                    discount: totalDiscount,
                     total: totalAmount,
                 },
                 payments: paymentInputs,
-                // No need to pass customer_credit_amount anymore
             })
 
             if (completeSuccess) {
@@ -221,12 +215,22 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                     </DialogHeader>
 
                     <div className="space-y-4 py-2">
-                        {/* Total Amount */}
-                        <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-                            <span className="font-medium">مبلغ کل:</span>
-                            <span className="text-2xl font-bold text-primary">
-                                {formatPrice(totalAmount)}
-                            </span>
+                        {/* Summary */}
+                        <div className="space-y-2 p-4 bg-muted rounded-lg">
+                            <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">جمع کل:</span>
+                                <span>{formatPrice(subtotalAmount)}</span>
+                            </div>
+                            {totalDiscount > 0 && (
+                                <div className="flex justify-between text-sm text-destructive">
+                                    <span>تخفیف:</span>
+                                    <span>-{formatPrice(totalDiscount)}</span>
+                                </div>
+                            )}
+                            <div className="flex justify-between font-bold border-t pt-2">
+                                <span>مبلغ قابل پرداخت:</span>
+                                <span className="text-xl text-primary">{formatPrice(totalAmount)}</span>
+                            </div>
                         </div>
 
                         {/* Customer Selection */}
@@ -303,7 +307,6 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                                         />
                                     </div>
 
-                                    {/* Bank Card Selection (only for card payments) */}
                                     {payment.method === 'card' && (
                                         <div className="flex-1 space-y-2">
                                             <Label className="text-xs">کارت بانکی</Label>
@@ -340,7 +343,6 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                                 </div>
                             ))}
 
-                            {/* Add Payment Button */}
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -378,7 +380,6 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
                 </DialogContent>
             </Dialog>
 
-            {/* Customer Select Dialog */}
             <CustomerSelect
                 isOpen={showCustomerSelect}
                 onClose={() => setShowCustomerSelect(false)}

@@ -31,7 +31,6 @@ export class ReportService {
         totalNetSales += invoice.total
       }
 
-      // FIX: تایپ آرایه به صراحت مشخص شد
       const allPayments: Payment[] = []
       for (const invoice of completedInvoices) {
         const payments = models.payment!.findByInvoice(invoice.id!)
@@ -219,7 +218,6 @@ export class ReportService {
     }>
   > {
     try {
-      // FIX: تایپ آرایه به صراحت مشخص شد
       const results: Array<{ date: string; total_sales: number; total_invoices: number }> = []
       const currentDate = new Date(startDate)
       const end = new Date(endDate)

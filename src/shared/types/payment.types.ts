@@ -1,8 +1,9 @@
 export type PaymentMethod = 'cash' | 'card' | 'credit' | 'transfer' | 'mixed'
+export type PaymentPurpose = 'new_invoice' | 'credit_settlement'
 
 export interface Payment {
   id?: number
-  invoice_id: number
+  invoice_id?: number | null
   customer_id?: number | null
   amount: number
   method: PaymentMethod
@@ -10,6 +11,7 @@ export interface Payment {
   trace_number?: string | null
   card_number_masked?: string | null
   is_credit: number
+  payment_purpose: PaymentPurpose
   notes?: string | null
   created_at?: string
 }
