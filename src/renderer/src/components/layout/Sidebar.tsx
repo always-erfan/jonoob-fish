@@ -32,7 +32,7 @@ export function Sidebar() {
     const location = useLocation()
 
     return (
-        <aside className="w-64 border-l border-border bg-sidebar">
+        <aside className="w-64 border-l border-border bg-sidebar print:hidden">
             <div className="flex h-16 items-center border-b border-border px-6">
                 <h1 className="text-xl font-bold text-primary">ماهی جنوب</h1>
             </div>

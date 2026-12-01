@@ -112,7 +112,8 @@ export class ReportService {
 
       const actualCash = input.actual_cash ?? null
       const difference = actualCash !== null ? actualCash - cashFromCashier : null
-
+      const salesByProductResult = this.getShiftSalesByProduct(input.shift_id)
+      const salesByProduct = salesByProductResult.success ? salesByProductResult.data : []
       const report: ShiftReport = {
         shift_id: shift.id!,
         user_id: shift.user_id,
@@ -128,6 +129,8 @@ export class ReportService {
           discount: totalDiscount,
           net_sales: totalNetSales
         },
+        // @ts-expect-error
+        sales_by_product: salesByProduct,
         payment_summary: {
           cash: { method: 'cash', total: cashTotal, count: cashPayments.length },
           card: { method: 'card', total: cardTotal, count: cardPayments.length },
@@ -328,6 +331,34 @@ export class ReportService {
         total_sales: number
       }>(sql, params)
 
+      return { success: true, data }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  }
+  getShiftSalesByProduct(
+    shiftId: number
+  ): ServiceResult<
+    Array<{ product_name: string; total_quantity: number; total_sales: number }>
+  > {
+    try {
+      const sql = `
+      SELECT
+        ii.product_name,
+        SUM(ii.quantity) as total_quantity,
+        SUM(ii.total) as total_sales
+      FROM invoice_items ii
+      JOIN invoices i ON ii.invoice_id = i.id
+      WHERE i.status = 'completed' AND i.shift_id = ?
+      GROUP BY ii.product_id
+      ORDER BY total_sales DESC
+    `
+      // @ts-expect-error Untyped function calls may not accept type arguments.
+      const data = (models.invoiceItem as any)['_rawQuery']<{
+        product_name: string
+        total_quantity: number
+        total_sales: number
+      }>(sql, [shiftId])
       return { success: true, data }
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }

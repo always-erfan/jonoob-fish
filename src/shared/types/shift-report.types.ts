@@ -108,7 +108,11 @@ export interface ShiftReport {
       created_at: string
     }>
   }
-
+  sales_by_product: Array<{
+    product_name: string
+    total_quantity: number
+    total_sales: number
+  }>
   notes: string | null
 }
 
