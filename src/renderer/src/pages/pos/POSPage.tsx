@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react'
 import { ProductGrid } from './ProductGrid'
 import { Cart } from './Cart'
 import { ScaleDisplay } from './ScaleDisplay'
+import { PosTerminalDisplay } from './PosTerminalDisplay'
 import { PaymentModal } from './PaymentModal'
 import { useCartStore } from '@/stores/cartStore'
 import { useScaleStore } from '@/stores/scaleStore'
 import { scaleService } from '@/services/scale.service'
+import { usePos } from '@/hooks/usePos'
 import { logger } from '@/utils/logger'
 import type { Customer } from 'src/shared/types'
 import { ShoppingBasket, Keyboard } from 'lucide-react'
@@ -16,6 +18,7 @@ export function POSPage() {
     const clearCart = useCartStore((state) => state.clearCart)
     const itemCount = useCartStore((state) => state.items.length)
     const { setScaleStatus, setWeight } = useScaleStore()
+    usePos(false)
 
     useEffect(() => {
         const handleShortcut = (event: KeyboardEvent) => {
@@ -57,6 +60,7 @@ export function POSPage() {
                 </section>
                 <aside className="flex min-h-[350px] w-full shrink-0 flex-col gap-3 xl:w-[390px] 2xl:w-[420px]">
                     <ScaleDisplay />
+                    <PosTerminalDisplay />
                     <Cart onCheckout={() => setShowPaymentModal(true)} customer={customer} onCustomerChange={setCustomer}/>
                 </aside>
             </div>

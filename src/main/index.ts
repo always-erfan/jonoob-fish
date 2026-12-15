@@ -5,6 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import { initDatabase, seedDefaultData } from './database'
 import { registerIpcHandlers } from './ipc'
 import { setMainWindow } from './ipc/scale.handlers'
+import { setPosMainWindow } from './ipc/pos.handlers'
 
 function createWindow(): void {
   // Create the browser window.
@@ -29,6 +30,7 @@ function createWindow(): void {
     return { action: 'deny' }
   })
   setMainWindow(mainWindow)
+  setPosMainWindow(mainWindow)
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
