@@ -1,6 +1,7 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { useCartStore } from '@/stores/cartStore'
 import { useScaleStore } from '@/stores/scaleStore'
+import { gramsToQuantity, isWeightUnit } from '@/utils/weight'
 import type { Product } from 'src/shared/types'
 import { toast } from 'sonner'
 
@@ -10,20 +11,24 @@ interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
     const addItem = useCartStore((state) => state.addItem)
-    const { weight, isStable } = useScaleStore()
 
     const handleClick = () => {
-        // Check if product is weight-based
-        if (product.unit === 'kg' || product.unit === 'gram') {
-            if (!isStable) {
-                toast.error('لطفاً صبر کنید تا وزن تثبیت شود')
+        // Read the latest scale value on demand instead of subscribing every
+        // product card to the high-frequency weight updates.
+        const { weight, isConnected } = useScaleStore.getState()
+
+        // Weight-based products use the current scale reading. The reading does
+        // not need to be stable: whatever is on the scale right now is added.
+        if (isWeightUnit(product.unit)) {
+            if (!isConnected) {
+                toast.error('ترازو متصل نیست')
                 return
             }
             if (weight <= 0) {
                 toast.error('وزن معتبر نیست')
                 return
             }
-            addItem(product, weight)
+            addItem(product, gramsToQuantity(weight, product.unit))
         } else {
             // For piece-based products, add 1 unit
             addItem(product, 1)

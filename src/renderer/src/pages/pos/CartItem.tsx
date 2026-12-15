@@ -1,11 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { useCartStore } from '@/stores/cartStore'
+import { useScaleStore } from '@/stores/scaleStore'
 import { DiscountModal } from './DiscountModal'
 import type { CartItem } from '@/stores/cartStore'
-import { X, Minus, Plus, Percent } from 'lucide-react'
+import { gramsToQuantity, isWeightUnit, quantityToGrams } from '@/utils/weight'
+import { X, Minus, Plus, Percent, Scale } from 'lucide-react'
+import { toast } from 'sonner'
+
+const WEIGHT_STEP_GRAMS = 10
 
 interface CartItemProps {
     item: CartItem
@@ -14,23 +19,47 @@ interface CartItemProps {
 export function CartItem({ item }: CartItemProps) {
     const { updateQuantity, removeItem, updateDiscount } = useCartStore()
     const [showDiscountModal, setShowDiscountModal] = useState(false)
-    const [quantityInput, setQuantityInput] = useState(item.cartQuantity.toString())
+    const weighted = isWeightUnit(item.unit)
+    const [quantityInput, setQuantityInput] = useState(() =>
+        weighted
+            ? Math.round(quantityToGrams(item.cartQuantity, item.unit)).toString()
+            : item.cartQuantity.toString()
+    )
+
+    useEffect(() => {
+        setQuantityInput(
+            weighted
+                ? Math.round(quantityToGrams(item.cartQuantity, item.unit)).toString()
+                : item.cartQuantity.toString()
+        )
+    }, [item.cartQuantity, item.unit, weighted])
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('fa-IR').format(price)
     }
 
+    const handleStep = (delta: number) => {
+        if (weighted) {
+            const nextGrams = Math.max(
+                0,
+                Math.round(quantityToGrams(item.cartQuantity, item.unit)) + delta
+            )
+
+            updateQuantity(item.id!, gramsToQuantity(nextGrams, item.unit))
+            setQuantityInput(nextGrams.toString())
+            return
+        }
+
+        updateQuantity(item.id!, item.cartQuantity + delta)
+        setQuantityInput((item.cartQuantity + delta).toString())
+    }
+
     const handleIncrement = () => {
-        const increment = item.unit === 'kg' || item.unit === 'gram' ? 0.1 : 1
-        updateQuantity(item.id!, item.cartQuantity + increment)
-        setQuantityInput((item.cartQuantity + increment).toString())
+        handleStep(weighted ? WEIGHT_STEP_GRAMS : 1)
     }
 
     const handleDecrement = () => {
-        const decrement = item.unit === 'kg' || item.unit === 'gram' ? 0.1 : 1
-        const newQuantity = Math.max(0, item.cartQuantity - decrement)
-        updateQuantity(item.id!, newQuantity)
-        setQuantityInput(newQuantity.toString())
+        handleStep(weighted ? -WEIGHT_STEP_GRAMS : -1)
     }
 
     const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -38,12 +67,39 @@ export function CartItem({ item }: CartItemProps) {
     }
 
     const handleQuantityBlur = () => {
-        const newQuantity = parseFloat(quantityInput)
-        if (!isNaN(newQuantity) && newQuantity > 0) {
-            updateQuantity(item.id!, newQuantity)
+        const inputValue = parseFloat(quantityInput)
+
+        if (!isNaN(inputValue) && inputValue > 0) {
+            updateQuantity(
+                item.id!,
+                weighted ? gramsToQuantity(inputValue, item.unit) : inputValue
+            )
         } else {
-            setQuantityInput(item.cartQuantity.toString())
+            setQuantityInput(
+                weighted
+                    ? Math.round(quantityToGrams(item.cartQuantity, item.unit)).toString()
+                    : item.cartQuantity.toString()
+            )
         }
+    }
+
+    const handleSyncWeight = () => {
+        const { weight: scaleWeight, isConnected } = useScaleStore.getState()
+
+        if (!isConnected) {
+            toast.error('ترازو متصل نیست')
+            return
+        }
+
+        if (scaleWeight <= 0) {
+            toast.error('وزن معتبر نیست')
+            return
+        }
+
+        const grams = Math.round(scaleWeight)
+
+        updateQuantity(item.id!, gramsToQuantity(grams, item.unit))
+        setQuantityInput(grams.toString())
     }
 
     const handleQuantityKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -99,7 +155,8 @@ export function CartItem({ item }: CartItemProps) {
                             onBlur={handleQuantityBlur}
                             onKeyDown={handleQuantityKeyDown}
                             className="h-8 w-[4.5rem] rounded-lg text-center text-xs tabular-nums"
-                            step={item.unit === 'kg' || item.unit === 'gram' ? '0.1' : '1'}
+                            step="1"
+                            min="1"
                         />
                         <Button
                             variant="outline"
@@ -109,8 +166,20 @@ export function CartItem({ item }: CartItemProps) {
                         >
                             <Plus className="h-3 w-3" />
                         </Button>
+                        {weighted && (
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={handleSyncWeight}
+                                title="به‌روزرسانی وزن از ترازو"
+                                aria-label="به‌روزرسانی وزن از ترازو"
+                            >
+                                <Scale className="h-3 w-3" />
+                            </Button>
+                        )}
                         <span className="text-xs text-muted-foreground">
-                            {item.unit === 'kg' ? 'کیلو' : item.unit === 'gram' ? 'گرم' : 'عدد'}
+                            {weighted ? 'گرم' : 'عدد'}
                         </span>
                     </div>
 

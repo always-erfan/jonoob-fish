@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Percent, Minus, Calculator } from 'lucide-react'
+import { formatWeightForUnit } from '@/utils/weight'
 import type { CartItem } from '@/stores/cartStore'
 
 interface DiscountModalProps {
@@ -80,7 +81,7 @@ export function DiscountModal({ isOpen, onClose, onApply, item }: DiscountModalP
                         </div>
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">تعداد:</span>
-                            <span>{item.cartQuantity} {item.unit}</span>
+                            <span>{formatWeightForUnit(item.cartQuantity, item.unit)}</span>
                         </div>
                         <div className="flex justify-between text-sm font-medium border-t pt-1 mt-1">
                             <span>جمع کل:</span>

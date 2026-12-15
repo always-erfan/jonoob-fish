@@ -1,13 +1,10 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { useScaleStore } from '@/stores/scaleStore'
+import { formatGrams } from '@/utils/weight'
 import { Scale, Wifi, WifiOff } from 'lucide-react'
 
 export function ScaleDisplay() {
     const { isConnected, weight, isStable } = useScaleStore()
-
-    const formatWeight = (weight: number) => {
-        return weight.toFixed(3)
-    }
 
     return (
         <Card className="shrink-0 overflow-hidden rounded-2xl border-border shadow-none">
@@ -33,7 +30,7 @@ export function ScaleDisplay() {
                 </div>
                 <div className="mt-3 text-center">
                     <div className="text-2xl font-extrabold tracking-tight text-primary tabular-nums md:text-3xl">
-                        {formatWeight(weight)} کیلوگرم
+                        {formatGrams(weight)} گرم
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
                         {isStable ? '✓ وزن تثبیت شده' : 'در حال توزین...'}
