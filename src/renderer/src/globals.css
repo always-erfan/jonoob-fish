@@ -1,191 +1,175 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
-
-/* ============================================
-   Font Faces - IRANSansX
-   ============================================ */
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-Thin.woff2') format('woff2');
-  font-weight: 100;
-  font-style: normal;
-  font-display: swap;
+@font-face{font-family:IRANSansX;src:url('./assets/fonts/IRANSansXFaNum-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:IRANSansX;src:url('./assets/fonts/IRANSansXFaNum-Medium.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:IRANSansX;src:url('./assets/fonts/IRANSansXFaNum-DemiBold.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:IRANSansX;src:url('./assets/fonts/IRANSansXFaNum-Bold.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:IRANSansX;src:url('./assets/fonts/IRANSansXFaNum-ExtraBold.woff2') format('woff2');font-weight:800;font-display:swap}
+@theme inline{
+ --color-background:var(--background);--color-foreground:var(--foreground);--color-card:var(--card);--color-card-foreground:var(--card-foreground);
+ --color-popover:var(--popover);--color-popover-foreground:var(--popover-foreground);--color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);
+ --color-secondary:var(--secondary);--color-secondary-foreground:var(--secondary-foreground);--color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);
+ --color-accent:var(--accent);--color-accent-foreground:var(--accent-foreground);--color-destructive:var(--destructive);--color-destructive-foreground:var(--destructive-foreground);
+ --color-border:var(--border);--color-input:var(--input);--color-ring:var(--ring);--font-sans:'IRANSansX',sans-serif;
+ --radius-sm:calc(var(--radius)*.6);--radius-md:calc(var(--radius)*.8);--radius-lg:var(--radius);--radius-xl:calc(var(--radius)*1.4)
 }
-
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-UltraLight.woff2') format('woff2');
-  font-weight: 200;
-  font-style: normal;
-  font-display: swap;
+:root{
+ color-scheme:light;--radius:.8rem;--background:oklch(.975 .006 55);--foreground:oklch(.22 .018 35);
+ --card:oklch(1 0 0);--card-foreground:oklch(.22 .018 35);--popover:oklch(1 0 0);--popover-foreground:oklch(.22 .018 35);
+ /* Existing Mahy-e Jonoub coral/red brand is intentionally preserved. */
+ --primary:oklch(.55 .22 25);--primary-foreground:oklch(.99 0 0);
+ --secondary:oklch(.955 .012 55);--secondary-foreground:oklch(.3 .02 35);
+ --muted:oklch(.95 .009 55);--muted-foreground:oklch(.49 .018 35);
+ --accent:oklch(.94 .035 35);--accent-foreground:oklch(.38 .12 25);
+ --destructive:oklch(.52 .21 25);--destructive-foreground:oklch(.99 0 0);
+ --border:oklch(.9 .012 55);--input:oklch(.9 .012 55);--ring:oklch(.58 .18 25);
+ --sidebar:oklch(.99 .003 55);--sidebar-foreground:oklch(.28 .02 35);--sidebar-primary:var(--primary);--sidebar-primary-foreground:var(--primary-foreground);
+ --sidebar-accent:oklch(.95 .025 35);--sidebar-accent-foreground:oklch(.36 .1 25);--sidebar-border:var(--border);--sidebar-ring:var(--ring);
 }
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{background:var(--background);color:var(--foreground);font-family:IRANSansX,sans-serif;font-feature-settings:"ss01" on; -webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit}
+button,a,[role=button]{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+::selection{background:oklch(.88 .08 30);color:oklch(.2 .03 25)}
+/* Shared application surfaces */
+.app-shell{background:var(--background)}
+.app-main{min-width:0}
+.page-heading{font-size:1.35rem;font-weight:700;letter-spacing:-.025em}
+.card,.rounded-lg.border{border-color:var(--border)}
+[data-radix-popper-content-wrapper]{z-index:80!important}
+button{transition:background-color .14s ease,border-color .14s ease,color .14s ease,box-shadow .14s ease}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-Light.woff2') format('woff2');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
+/* Shared data-table system — neutral, high-contrast and optimized for RTL admin workflows. */
+.data-table-shell {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid oklch(.89 .012 55);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(34 24 18 / 3%), 0 8px 24px rgb(34 24 18 / 3%);
 }
-
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
+.data-table-viewport {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(.82 .012 55) transparent;
+  border: 1px solid oklch(.89 .012 55);
+  border-radius: 12px;
+  background: var(--card);
 }
-
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
+.data-table-shell .data-table-viewport {
+  border: 0;
+  border-radius: 0;
 }
-
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-DemiBold.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
+.data-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
 }
-
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-Bold.woff2') format('woff2');
+.data-table thead {
+  position: relative;
+  z-index: 1;
+}
+.data-table thead tr {
+  background: oklch(.965 .008 55);
+}
+.data-table thead th {
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid oklch(.88 .014 55);
+  background: oklch(.965 .008 55);
+  color: oklch(.43 .022 35);
+  white-space: nowrap;
+  font-size: 11px;
   font-weight: 700;
-  font-style: normal;
-  font-display: swap;
+  letter-spacing: -.01em;
 }
-
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-ExtraBold.woff2') format('woff2');
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
+.data-table thead th:first-child {
+  padding-inline-start: 20px;
 }
-
-@font-face {
-  font-family: 'IRANSansX';
-  src: url('./assets/fonts/IRANSansXFaNum-Black.woff2') format('woff2');
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
+.data-table tbody {
+  background: var(--card);
 }
-
-/* ============================================
-   Theme Inline
-   ============================================ */
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-
-  --font-sans: 'IRANSansX', sans-serif, system-ui;
+.data-table tbody tr {
+  background: var(--card);
+  transition: background-color .14s ease;
 }
-
-/* ============================================
-   Root Variables
-   ============================================ */
-:root {
-  --radius: 0.625rem;
-  
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.15 0.01 10);
-  
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.01 10);
-  
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.01 10);
-  
-  --primary: oklch(0.55 0.22 25);
-  --primary-foreground: oklch(0.98 0 0);
-  
-  --secondary: oklch(0.96 0.005 10);
-  --secondary-foreground: oklch(0.25 0.01 10);
-  
-  --muted: oklch(0.95 0.005 10);
-  --muted-foreground: oklch(0.55 0.01 10);
-  
-  --accent: oklch(0.92 0.04 25);
-  --accent-foreground: oklch(0.35 0.08 25);
-  
-  --destructive: oklch(0.5 0.25 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  
-  --border: oklch(0.92 0.005 10);
-  --input: oklch(0.92 0.005 10);
-  --ring: oklch(0.55 0.22 25);
-  
-  --chart-1: oklch(0.55 0.22 25);
-  --chart-2: oklch(0.65 0.18 45);
-  --chart-3: oklch(0.7 0.15 65);
-  --chart-4: oklch(0.6 0.2 15);
-  --chart-5: oklch(0.75 0.12 35);
-  
-  --sidebar: oklch(0.98 0.005 10);
-  --sidebar-foreground: oklch(0.25 0.01 10);
-  --sidebar-primary: oklch(0.55 0.22 25);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.95 0.03 25);
-  --sidebar-accent-foreground: oklch(0.35 0.08 25);
-  --sidebar-border: oklch(0.92 0.005 10);
-  --sidebar-ring: oklch(0.55 0.22 25);
+.data-table tbody tr:not(:last-child) td {
+  border-bottom: 1px solid oklch(.925 .008 55);
 }
-
-/* ============================================
-   Base Layer
-   ============================================ */
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-
-  body {
-    @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
-  }
+.data-table tbody tr:hover {
+  background: oklch(.982 .012 35);
+}
+.data-table tbody tr[data-state="selected"] {
+  background: oklch(.96 .035 30);
+}
+.data-table tbody td {
+  min-height: 52px;
+  padding: 11px 16px;
+  color: oklch(.31 .018 35);
+  vertical-align: middle;
+  font-size: 12px;
+}
+.data-table tbody td:first-child {
+  padding-inline-start: 20px;
+  color: oklch(.24 .022 35);
+  font-weight: 600;
+}
+.data-table tbody td:last-child {
+  white-space: nowrap;
+}
+.data-table tbody tr td[colspan] {
+  height: 104px;
+  padding: 24px 16px;
+  color: var(--muted-foreground);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+}
+.data-table tbody tr td .font-mono,
+.data-table tbody tr td.font-mono {
+  direction: ltr;
+  text-align: start;
+  letter-spacing: .025em;
+}
+.data-table tbody tr td button[aria-label],
+.data-table tbody tr td button[title] {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.data-table tbody tr td button[aria-label]:hover,
+.data-table tbody tr td button[title]:hover {
+  background: oklch(.94 .018 35);
+}
+.data-table tbody tr td button.text-destructive:hover,
+.data-table tbody tr td button[class*="text-destructive"]:hover {
+  background: oklch(.95 .045 25);
+}
+.data-table :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+input,textarea,select{min-width:0}
+input::placeholder,textarea::placeholder{color:oklch(.62 .012 35)}
+[role=dialog]{border-color:var(--border)}
+@media(max-width:767px){
+ .app-main main{padding:12px}
+ .data-table-shell{border-radius:12px}
+ .data-table{min-width:640px;font-size:12px}
+ .data-table thead th{height:42px;padding-inline:12px}
+ .data-table tbody td{padding:10px 12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .data-table tbody tr{transition:none}
 }

@@ -6,6 +6,7 @@ import type {
   Payment,
   ShiftReportBankCardSummary
 } from '../../shared/types'
+import { creditService } from './credit.service'
 
 export class ReportService {
   generateShiftReport(input: GenerateShiftReportInput): ServiceResult<ShiftReport> {
@@ -91,14 +92,28 @@ export class ReportService {
         })
       )
 
-      const cashReceived = cashTotal
-      const cashExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
-      const expectedCash = shift.opening_cash + cashReceived - cashExpenses
-      const actualCash = input.actual_cash ?? null
-      const difference = actualCash !== null ? actualCash - expectedCash : null
+      // Get settlements (credit payments received during this shift)
+      const settlementsResult = creditService.getSettlementsByShift(input.shift_id)
+      const settlements = settlementsResult.success ? settlementsResult.data : null
+
+      // Calculate miscellaneous and non-printed sales
+      const miscSales = models.invoice!.getMiscellaneousSalesByShift(input.shift_id)
+      const nonPrintedSales = models.invoice!.getNonPrintedSalesByShift(input.shift_id)
 
       const voidTotal = voidedInvoices.reduce((sum, i) => sum + i.total, 0)
 
+      // Calculate expected cash based on new logic
+      const totalScaleAmount = totalNetSales // کل مبلغ ثبت شده در ترازو
+      const deductions = cardTotal + voidTotal + totalExpenses + creditTotal + totalDiscount
+      const afterDeductions = totalScaleAmount - deductions
+
+      const additions = miscSales + (settlements?.total_amount ?? 0) + nonPrintedSales
+      const cashFromCashier = afterDeductions + additions
+
+      const actualCash = input.actual_cash ?? null
+      const difference = actualCash !== null ? actualCash - cashFromCashier : null
+      const salesByProductResult = this.getShiftSalesByProduct(input.shift_id)
+      const salesByProduct = salesByProductResult.success ? salesByProductResult.data : []
       const report: ShiftReport = {
         shift_id: shift.id!,
         user_id: shift.user_id,
@@ -114,6 +129,8 @@ export class ReportService {
           discount: totalDiscount,
           net_sales: totalNetSales
         },
+        // @ts-expect-error
+        sales_by_product: salesByProduct,
         payment_summary: {
           cash: { method: 'cash', total: cashTotal, count: cashPayments.length },
           card: { method: 'card', total: cardTotal, count: cardPayments.length },
@@ -125,8 +142,8 @@ export class ReportService {
         bank_card_summary: bankCardSummary,
         credit_summary: {
           total_credit_sales: totalCreditSales,
-          total_credit_settled: 0,
-          outstanding_credit: totalCreditSales
+          total_credit_settled: settlements?.total_amount ?? 0,
+          outstanding_credit: totalCreditSales - (settlements?.total_amount ?? 0)
         },
         expense_summary: {
           total: totalExpenses,
@@ -135,9 +152,9 @@ export class ReportService {
         },
         cash_reconciliation: {
           opening_cash: shift.opening_cash,
-          cash_received: cashReceived,
-          cash_expenses: cashExpenses,
-          expected_cash: expectedCash,
+          cash_received: cashTotal,
+          cash_expenses: totalExpenses,
+          expected_cash: cashFromCashier,
           actual_cash: actualCash,
           difference: difference
         },
@@ -145,6 +162,26 @@ export class ReportService {
           total: voidTotal,
           count: voidedInvoices.length
         },
+        scale_breakdown: {
+          total_scale_amount: totalScaleAmount,
+          deductions: {
+            card_payments: cardTotal,
+            voided_invoices: voidTotal,
+            expenses: totalExpenses,
+            credit_sales: creditTotal,
+            discounts: totalDiscount
+          },
+          total_deductions: deductions,
+          after_deductions: afterDeductions,
+          additions: {
+            miscellaneous_sales: miscSales,
+            settlements: settlements?.total_amount ?? 0,
+            non_printed_sales: nonPrintedSales
+          },
+          total_additions: additions,
+          cash_from_cashier: cashFromCashier
+        },
+        settlements: settlements ?? undefined,
         notes: input.notes ?? null
       }
 
@@ -294,6 +331,34 @@ export class ReportService {
         total_sales: number
       }>(sql, params)
 
+      return { success: true, data }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  }
+  getShiftSalesByProduct(
+    shiftId: number
+  ): ServiceResult<
+    Array<{ product_name: string; total_quantity: number; total_sales: number }>
+  > {
+    try {
+      const sql = `
+      SELECT
+        ii.product_name,
+        SUM(ii.quantity) as total_quantity,
+        SUM(ii.total) as total_sales
+      FROM invoice_items ii
+      JOIN invoices i ON ii.invoice_id = i.id
+      WHERE i.status = 'completed' AND i.shift_id = ?
+      GROUP BY ii.product_id
+      ORDER BY total_sales DESC
+    `
+      // @ts-expect-error Untyped function calls may not accept type arguments.
+      const data = (models.invoiceItem as any)['_rawQuery']<{
+        product_name: string
+        total_quantity: number
+        total_sales: number
+      }>(sql, [shiftId])
       return { success: true, data }
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }

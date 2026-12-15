@@ -36,17 +36,17 @@ export function ProductCard({ product }: ProductCardProps) {
 
     return (
         <Card
-            className="cursor-pointer hover:shadow-lg transition-shadow hover:border-primary"
+            className="group cursor-pointer rounded-xl border-border shadow-none transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md active:translate-y-0"
             onClick={handleClick}
         >
-            <CardContent className="p-4">
+            <CardContent className="p-3 md:p-3.5">
                 <div className="flex flex-col gap-2">
-                    <h3 className="font-semibold text-sm line-clamp-2">{product.name}</h3>
+                    <h3 className="line-clamp-2 min-h-10 text-[12px] font-semibold leading-5 md:text-[13px]">{product.name}</h3>
                     <div className="flex items-center justify-between">
                         <span className="text-xs text-muted-foreground">
                             {product.unit === 'kg' ? 'کیلوگرم' : product.unit === 'gram' ? 'گرم' : 'عدد'}
                         </span>
-                        <span className="text-sm font-bold text-primary">
+                        <span className="text-[13px] font-bold text-primary tabular-nums">
                             {formatPrice(product.sale_price)}
                         </span>
                     </div>

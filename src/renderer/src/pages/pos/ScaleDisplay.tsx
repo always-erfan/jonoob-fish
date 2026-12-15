@@ -10,8 +10,8 @@ export function ScaleDisplay() {
     }
 
     return (
-        <Card>
-            <CardContent className="p-4">
+        <Card className="shrink-0 overflow-hidden rounded-2xl border-border shadow-none">
+            <CardContent className="p-3 md:p-4">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <Scale className="h-5 w-5" />
@@ -32,7 +32,7 @@ export function ScaleDisplay() {
                     </div>
                 </div>
                 <div className="mt-3 text-center">
-                    <div className="text-3xl font-bold text-primary">
+                    <div className="text-2xl font-extrabold tracking-tight text-primary tabular-nums md:text-3xl">
                         {formatWeight(weight)} کیلوگرم
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">

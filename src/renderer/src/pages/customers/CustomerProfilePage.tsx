@@ -12,15 +12,10 @@ import {
     TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
 import { customerService } from '@/services/customer.service'
+import { invoiceService } from '@/services/invoice.service'
+import { creditService } from '@/services/credit.service'
+import { SettlementModal } from './SettlementModal'
 import { toast } from 'sonner'
 import {
     ArrowRight,
@@ -32,9 +27,11 @@ import {
     FileText,
     CreditCard,
     Banknote,
+    History,
+    TrendingUp,
+    TrendingDown,
 } from 'lucide-react'
-import type { Customer, Payment, Invoice } from 'src/shared/types'
-import { invoiceService } from '@/services/invoice.service'
+import type { Customer, Payment, Invoice, CreditInvoiceInfo, CustomerLedgerEntry } from 'src/shared/types'
 
 export function CustomerProfilePage() {
     const { id } = useParams<{ id: string }>()
@@ -42,9 +39,10 @@ export function CustomerProfilePage() {
     const [customer, setCustomer] = useState<Customer | null>(null)
     const [invoices, setInvoices] = useState<Invoice[]>([])
     const [payments, setPayments] = useState<Payment[]>([])
+    const [creditInvoices, setCreditInvoices] = useState<CreditInvoiceInfo[]>([])
+    const [ledger, setLedger] = useState<CustomerLedgerEntry[]>([])
     const [isLoading, setIsLoading] = useState(true)
-    const [settleDialogOpen, setSettleDialogOpen] = useState(false)
-    const [isSettling, setIsSettling] = useState(false)
+    const [showSettlementModal, setShowSettlementModal] = useState(false)
 
     useEffect(() => {
         if (id) {
@@ -80,6 +78,14 @@ export function CustomerProfilePage() {
             setPayments(customerPayments.sort((a, b) =>
                 new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime()
             ))
+
+            // Load credit invoices
+            const creditInvData = await creditService.getCreditInvoices(customerId)
+            setCreditInvoices(creditInvData)
+
+            // Load ledger
+            const ledgerData = await creditService.getCustomerLedger(customerId)
+            setLedger(ledgerData)
         } catch (error) {
             toast.error('خطا در بارگذاری اطلاعات مشتری')
         } finally {
@@ -87,16 +93,8 @@ export function CustomerProfilePage() {
         }
     }
 
-    const handleSettle = async () => {
-        if (!customer || customer.credit <= 0) return
-
-        setIsSettling(true)
-        const success = await customerService.updateCredit(customer.id!, -customer.credit)
-        setIsSettling(false)
-
-        if (success) {
-            toast.success('بدهی با موفقیت تسویه شد')
-            setSettleDialogOpen(false)
+    const handleSettlementSuccess = () => {
+        if (customer) {
             loadCustomerData(customer.id!)
         }
     }
@@ -118,6 +116,7 @@ export function CustomerProfilePage() {
     const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0)
     const totalCredit = payments.filter(p => p.is_credit === 1).reduce((sum, p) => sum + p.amount, 0)
     const totalInvoices = invoices.length
+    const totalOutstanding = creditInvoices.reduce((sum, inv) => sum + inv.remaining, 0)
 
     const getPaymentMethodName = (method: string) => {
         const map: Record<string, string> = {
@@ -141,6 +140,15 @@ export function CustomerProfilePage() {
             default:
                 return <Badge>{status}</Badge>
         }
+    }
+
+    const getTransactionTypeLabel = (type: string) => {
+        const map: Record<string, { label: string; color: string }> = {
+            credit_created: { label: 'ایجاد بدهی', color: 'text-destructive' },
+            payment_received: { label: 'پرداخت دریافتی', color: 'text-green-600' },
+            manual_adjustment: { label: 'تنظیم دستی', color: 'text-blue-600' },
+        }
+        return map[type] || { label: type, color: '' }
     }
 
     if (isLoading) {
@@ -172,15 +180,15 @@ export function CustomerProfilePage() {
                     </div>
                 </div>
                 {customer.credit > 0 && (
-                    <Button onClick={() => setSettleDialogOpen(true)} className="bg-green-600 hover:bg-green-700">
+                    <Button onClick={() => setShowSettlementModal(true)} className="bg-green-600 hover:bg-green-700">
                         <DollarSign className="ml-2 h-4 w-4" />
-                        تسویه بدهی ({formatPrice(customer.credit)} تومان)
+                        پرداخت بدهی ({formatPrice(customer.credit)} تومان)
                     </Button>
                 )}
             </div>
 
             {/* Customer Info Cards */}
-            <div className="grid gap-6 md:grid-cols-3">
+            <div className="grid gap-6 md:grid-cols-4">
                 <Card>
                     <CardHeader className="pb-3">
                         <CardTitle className="text-sm font-medium">اطلاعات تماس</CardTitle>
@@ -199,23 +207,13 @@ export function CustomerProfilePage() {
 
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-medium">وضعیت حساب</CardTitle>
+                        <CardTitle className="text-sm font-medium">مانده بدهی</CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">مانده بدهی:</span>
-                            <span className={`font-bold ${customer.credit > 0 ? 'text-destructive' : 'text-green-600'}`}>
-                                {formatPrice(customer.credit)} تومان
-                            </span>
+                    <CardContent>
+                        <div className={`text-2xl font-bold ${customer.credit > 0 ? 'text-destructive' : 'text-green-600'}`}>
+                            {formatPrice(customer.credit)}
                         </div>
-                        <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">وضعیت:</span>
-                            {customer.active === 1 ? (
-                                <Badge variant="default">فعال</Badge>
-                            ) : (
-                                <Badge variant="secondary">غیرفعال</Badge>
-                            )}
-                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">تومان</p>
                     </CardContent>
                 </Card>
 
@@ -230,8 +228,20 @@ export function CustomerProfilePage() {
                         </div>
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">مجموع پرداخت‌ها:</span>
-                            <span className="font-bold">{formatPrice(totalPaid)} تومان</span>
+                            <span className="font-bold">{formatPrice(totalPaid)}</span>
                         </div>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-sm font-medium">فاکتورهای باز</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{creditInvoices.length}</div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                            مجموع: {formatPrice(totalOutstanding)} تومان
+                        </p>
                     </CardContent>
                 </Card>
             </div>
@@ -251,19 +261,28 @@ export function CustomerProfilePage() {
                 </Card>
             )}
 
-            {/* Tabs: Invoices & Payments */}
+            {/* Tabs */}
             <Tabs defaultValue="invoices" className="space-y-4">
                 <TabsList>
                     <TabsTrigger value="invoices">
                         <FileText className="ml-2 h-4 w-4" />
                         فاکتورها ({invoices.length})
                     </TabsTrigger>
-                    <TabsTrigger value="payments">
+                    <TabsTrigger value="credit">
                         <CreditCard className="ml-2 h-4 w-4" />
+                        بدهی‌ها ({creditInvoices.length})
+                    </TabsTrigger>
+                    <TabsTrigger value="payments">
+                        <Banknote className="ml-2 h-4 w-4" />
                         پرداخت‌ها ({payments.length})
+                    </TabsTrigger>
+                    <TabsTrigger value="ledger">
+                        <History className="ml-2 h-4 w-4" />
+                        تاریخچه ({ledger.length})
                     </TabsTrigger>
                 </TabsList>
 
+                {/* All Invoices Tab */}
                 <TabsContent value="invoices">
                     <Card>
                         <CardHeader>
@@ -317,6 +336,59 @@ export function CustomerProfilePage() {
                     </Card>
                 </TabsContent>
 
+                {/* Credit Invoices Tab */}
+                <TabsContent value="credit">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>فاکتورهای بدهکار</CardTitle>
+                            <CardDescription>
+                                فاکتورهایی که هنوز تسویه نشده‌اند
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {creditInvoices.length === 0 ? (
+                                <p className="text-center text-muted-foreground py-8">
+                                    فاکتور بدهکاری وجود ندارد
+                                </p>
+                            ) : (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>شماره فاکتور</TableHead>
+                                            <TableHead>تاریخ</TableHead>
+                                            <TableHead>مبلغ کل</TableHead>
+                                            <TableHead>پرداخت شده</TableHead>
+                                            <TableHead>باقی‌مانده</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {creditInvoices.map((invoice) => (
+                                            <TableRow key={invoice.invoice_id}>
+                                                <TableCell className="font-mono text-sm">
+                                                    {invoice.invoice_number}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {formatDateTime(invoice.created_at)}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {formatPrice(invoice.total)} تومان
+                                                </TableCell>
+                                                <TableCell className="text-green-600">
+                                                    {formatPrice(invoice.paid)} تومان
+                                                </TableCell>
+                                                <TableCell className="text-destructive font-bold">
+                                                    {formatPrice(invoice.remaining)} تومان
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            )}
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Payments Tab */}
                 <TabsContent value="payments">
                     <Card>
                         <CardHeader>
@@ -375,35 +447,80 @@ export function CustomerProfilePage() {
                         </CardContent>
                     </Card>
                 </TabsContent>
+
+                {/* Ledger Tab */}
+                <TabsContent value="ledger">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>دفتر کل بدهی</CardTitle>
+                            <CardDescription>
+                                تاریخچه کامل تراکنش‌های بدهی و پرداخت
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {ledger.length === 0 ? (
+                                <p className="text-center text-muted-foreground py-8">
+                                    تراکنشی ثبت نشده است
+                                </p>
+                            ) : (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>تاریخ</TableHead>
+                                            <TableHead>نوع</TableHead>
+                                            <TableHead>شرح</TableHead>
+                                            <TableHead>مبلغ</TableHead>
+                                            <TableHead>مانده</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {ledger.map((entry) => {
+                                            const typeInfo = getTransactionTypeLabel(entry.type)
+                                            return (
+                                                <TableRow key={entry.id}>
+                                                    <TableCell>
+                                                        {formatDateTime(entry.created_at)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <span className={typeInfo.color}>
+                                                            {typeInfo.label}
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="text-sm">
+                                                        {entry.description || '-'}
+                                                        {entry.invoice_number && (
+                                                            <span className="text-xs text-muted-foreground mr-2">
+                                                                ({entry.invoice_number})
+                                                            </span>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className={`font-bold ${entry.amount > 0 ? 'text-destructive' : 'text-green-600'}`}>
+                                                        {entry.amount > 0 ? '+' : ''}{formatPrice(entry.amount)}
+                                                    </TableCell>
+                                                    <TableCell className="font-medium">
+                                                        {formatPrice(entry.balance_after)}
+                                                    </TableCell>
+                                                </TableRow>
+                                            )
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            )}
+                        </CardContent>
+                    </Card>
+                </TabsContent>
             </Tabs>
 
-            {/* Settle Dialog */}
-            <Dialog open={settleDialogOpen} onOpenChange={setSettleDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>تسویه بدهی</DialogTitle>
-                        <DialogDescription>
-                            آیا می‌خواهید بدهی {customer.name} به مبلغ{' '}
-                            <span className="font-bold text-destructive">
-                                {formatPrice(customer.credit)} تومان
-                            </span>
-                            {' '}را تسویه کنید؟
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setSettleDialogOpen(false)}>
-                            انصراف
-                        </Button>
-                        <Button
-                            onClick={handleSettle}
-                            disabled={isSettling}
-                            className="bg-green-600 hover:bg-green-700"
-                        >
-                            {isSettling ? 'در حال تسویه...' : 'تسویه کامل'}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            {/* Settlement Modal */}
+            {customer && (
+                <SettlementModal
+                    isOpen={showSettlementModal}
+                    onClose={() => setShowSettlementModal(false)}
+                    customerId={customer.id!}
+                    customerName={customer.name}
+                    onSuccess={handleSettlementSuccess}
+                />
+            )}
         </div>
     )
 }

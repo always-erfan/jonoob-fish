@@ -134,7 +134,7 @@ export function CustomersPage() {
             </div>
 
             {/* Customers Table */}
-            <div className="rounded-md border">
+            <div className="data-table-shell">
                 <Table>
                     <TableHeader>
                         <TableRow>

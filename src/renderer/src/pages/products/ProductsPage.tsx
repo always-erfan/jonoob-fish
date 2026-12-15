@@ -130,7 +130,7 @@ export function ProductsPage() {
             </div>
 
             {/* Products Table */}
-            <div className="rounded-md border">
+            <div className="data-table-shell">
                 <Table>
                     <TableHeader>
                         <TableRow>
