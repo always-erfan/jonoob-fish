@@ -49,6 +49,26 @@ export type {
 export type { ScaleStatus, ScaleConfig, ScaleWeightData } from './scale.types'
 
 export type {
+  PosProtocolId,
+  PosProtocolSupport,
+  PosConnectionState,
+  PosFrameDirection,
+  PosFrameContext,
+  PosParity,
+  PosStopBits,
+  PosDataBits,
+  PosFlowControl,
+  PosPaymentState,
+  PosSerialFrame,
+  PosDeviceDescriptor,
+  PosProtocolDescriptor,
+  PosConfig,
+  PosPaymentRequest,
+  PosPaymentResult,
+  PosStatus
+} from './pos.types'
+
+export type {
   CustomerTransaction,
   CustomerTransactionType,
   InvoiceCreditPayment,

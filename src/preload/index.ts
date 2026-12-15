@@ -23,6 +23,13 @@ import type {
 } from '../shared/types'
 import type { CompleteInvoiceData, VoidInvoiceData } from '../main/services/invoice.service'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
+import type {
+  PosConfig,
+  PosPaymentRequest,
+  PosPaymentResult,
+  PosSerialFrame,
+  PosStatus
+} from '../shared/types'
 import type { StoreSettings } from '../main/services/setting.service'
 
 const api = {
@@ -207,6 +214,43 @@ const api = {
     removeAllListeners: () => {
       ipcRenderer.removeAllListeners('scale:weightChanged')
       ipcRenderer.removeAllListeners('scale:statusChanged')
+    }
+  },
+  pos: {
+    getStatus: () => ipcRenderer.invoke('pos:getStatus'),
+    connect: () => ipcRenderer.invoke('pos:connect'),
+    disconnect: () => ipcRenderer.invoke('pos:disconnect'),
+    getConfig: () => ipcRenderer.invoke('pos:getConfig'),
+    setConfig: (config: PosConfig) => ipcRenderer.invoke('pos:setConfig', config),
+    getDevices: () => ipcRenderer.invoke('pos:getDevices'),
+    getProtocols: () => ipcRenderer.invoke('pos:getProtocols'),
+    getFrames: (limit?: number) => ipcRenderer.invoke('pos:getFrames', limit),
+    clearFrames: () => ipcRenderer.invoke('pos:clearFrames'),
+    sendRaw: (hex: string) => ipcRenderer.invoke('pos:sendRaw', hex),
+    startPayment: (request: PosPaymentRequest) =>
+      ipcRenderer.invoke('pos:startPayment', request),
+    cancelPayment: () => ipcRenderer.invoke('pos:cancelPayment'),
+    getActivePayment: () => ipcRenderer.invoke('pos:getActivePayment'),
+
+    // Simulator methods
+    simulatorInjectRx: (hex: string) => ipcRenderer.invoke('pos:simulatorInjectRx', hex),
+    simulatorError: (message: string) => ipcRenderer.invoke('pos:simulatorError', message),
+    simulatorClearError: () => ipcRenderer.invoke('pos:simulatorClearError'),
+
+    // Event listeners
+    onFrame: (callback: (frame: PosSerialFrame) => void) => {
+      ipcRenderer.on('pos:frame', (_event, frame) => callback(frame))
+    },
+    onStatusChange: (callback: (status: PosStatus) => void) => {
+      ipcRenderer.on('pos:statusChanged', (_event, status) => callback(status))
+    },
+    onPaymentChange: (callback: (payment: PosPaymentResult) => void) => {
+      ipcRenderer.on('pos:paymentChanged', (_event, payment) => callback(payment))
+    },
+    removeAllListeners: () => {
+      ipcRenderer.removeAllListeners('pos:frame')
+      ipcRenderer.removeAllListeners('pos:statusChanged')
+      ipcRenderer.removeAllListeners('pos:paymentChanged')
     }
   },
   settings: {

@@ -7,7 +7,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { settingsService } from '@/services/settings.service'
 import { logger } from '@/utils/logger'
-import { Store, Printer, Database, Save } from 'lucide-react'
+import { PosSettingsPanel } from './PosSettingsPanel'
+import { Store, Printer, Database, Save, CreditCard } from 'lucide-react'
 
 
 interface StoreSettings {
@@ -96,6 +97,10 @@ export function SettingsPage() {
                     <TabsTrigger value="receipt">
                         <Printer className="ml-2 h-4 w-4" />
                         رسید
+                    </TabsTrigger>
+                    <TabsTrigger value="pos">
+                        <CreditCard className="ml-2 h-4 w-4" />
+                        کارتخوان
                     </TabsTrigger>
                     <TabsTrigger value="system">
                         <Database className="ml-2 h-4 w-4" />
@@ -206,6 +211,10 @@ export function SettingsPage() {
                             </div>
                         </CardContent>
                     </Card>
+                </TabsContent>
+
+                <TabsContent value="pos" className="space-y-6">
+                    <PosSettingsPanel />
                 </TabsContent>
 
                 <TabsContent value="system" className="space-y-6">

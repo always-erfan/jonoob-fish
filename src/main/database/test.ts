@@ -396,6 +396,7 @@ try {
     trace_number: 'TRX-123456',
     card_number_masked: '****1234',
     is_credit: 0,
+    payment_purpose: 'new_invoice',
     notes: null
   })
   assert(payId1 > 0, 'Create card payment')
@@ -409,6 +410,7 @@ try {
     trace_number: null,
     card_number_masked: null,
     is_credit: 0,
+    payment_purpose: 'new_invoice',
     notes: null
   })
   assert(payId2 > 0, 'Create cash payment')
