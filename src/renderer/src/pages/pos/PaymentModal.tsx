@@ -45,11 +45,13 @@ interface PaymentModalProps {
     isOpen: boolean
     onClose: () => void
     onComplete: () => void
+    initialCustomer?: Customer | null
+    onCustomerChange?: (customer: Customer | null) => void
 }
 
-export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps) {
+export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = null, onCustomerChange }: PaymentModalProps) {
     const { items, totalAmount, subtotalAmount, totalDiscount } = useCartStore()
-    const [customer, setCustomer] = useState<Customer | null>(null)
+    const [customer, setCustomer] = useState<Customer | null>(initialCustomer)
     const [showCustomerSelect, setShowCustomerSelect] = useState(false)
     const [bankCards, setBankCards] = useState<BankCard[]>([])
     const [payments, setPayments] = useState<PaymentRow[]>([
@@ -383,7 +385,7 @@ export function PaymentModal({ isOpen, onClose, onComplete }: PaymentModalProps)
             <CustomerSelect
                 isOpen={showCustomerSelect}
                 onClose={() => setShowCustomerSelect(false)}
-                onSelect={setCustomer}
+                onSelect={(selectedCustomer) => { setCustomer(selectedCustomer); onCustomerChange?.(selectedCustomer) }}
             />
         </>
     )

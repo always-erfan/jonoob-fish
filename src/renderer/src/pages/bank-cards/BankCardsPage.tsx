@@ -85,7 +85,7 @@ export function BankCardsPage() {
                 </Button>
             </div>
 
-            <div className="rounded-md border">
+            <div className="data-table-shell">
                 <Table>
                     <TableHeader>
                         <TableRow>

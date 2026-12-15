@@ -109,7 +109,7 @@ export function ExpensesPage() {
             </div>
 
             {/* Expenses Table */}
-            <div className="rounded-md border">
+            <div className="data-table-shell">
                 <Table>
                     <TableHeader>
                         <TableRow>

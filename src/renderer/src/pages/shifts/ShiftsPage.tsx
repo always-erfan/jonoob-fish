@@ -129,7 +129,7 @@ export function ShiftsPage() {
             {/* Shift History */}
             <div className="space-y-4">
                 <h2 className="text-xl font-semibold">تاریخچه شیفت‌ها</h2>
-                <div className="rounded-md border">
+                <div className="data-table-shell">
                     <Table>
                         <TableHeader>
                             <TableRow>

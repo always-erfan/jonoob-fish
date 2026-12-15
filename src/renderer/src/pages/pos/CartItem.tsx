@@ -61,7 +61,7 @@ export function CartItem({ item }: CartItemProps) {
 
     return (
         <>
-            <div className="p-2 rounded-lg border bg-card space-y-2">
+            <div className="space-y-2 rounded-xl border border-border bg-white p-3">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
@@ -73,7 +73,7 @@ export function CartItem({ item }: CartItemProps) {
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-6 w-6 text-destructive hover:text-destructive"
+                        className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => removeItem(item.id!)}
                     >
                         <X className="h-3 w-3" />
@@ -87,7 +87,7 @@ export function CartItem({ item }: CartItemProps) {
                         <Button
                             variant="outline"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-8 w-8"
                             onClick={handleDecrement}
                         >
                             <Minus className="h-3 w-3" />
@@ -98,13 +98,13 @@ export function CartItem({ item }: CartItemProps) {
                             onChange={handleQuantityChange}
                             onBlur={handleQuantityBlur}
                             onKeyDown={handleQuantityKeyDown}
-                            className="h-7 w-16 text-center text-sm"
+                            className="h-8 w-[4.5rem] rounded-lg text-center text-xs tabular-nums"
                             step={item.unit === 'kg' || item.unit === 'gram' ? '0.1' : '1'}
                         />
                         <Button
                             variant="outline"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-8 w-8"
                             onClick={handleIncrement}
                         >
                             <Plus className="h-3 w-3" />
@@ -118,7 +118,7 @@ export function CartItem({ item }: CartItemProps) {
                     <Button
                         variant={hasDiscount ? "default" : "outline"}
                         size="sm"
-                        className="h-7 px-2"
+                        className="h-8 rounded-lg px-2.5 text-[11px]"
                         onClick={() => setShowDiscountModal(true)}
                     >
                         <Percent className="h-3 w-3 ml-1" />
@@ -134,7 +134,7 @@ export function CartItem({ item }: CartItemProps) {
                                 {formatPrice(baseTotal)}
                             </div>
                         )}
-                        <div className="text-sm font-bold text-primary">
+                        <div className="text-sm font-bold text-primary tabular-nums">
                             {formatPrice(item.cartTotal)}
                         </div>
                     </div>
