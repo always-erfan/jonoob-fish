@@ -177,6 +177,7 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                 trace_number: p.trace_number || null,
                 is_credit: p.method === 'credit' ? 1 : 0,
                 customer_id: customer?.id ?? null,
+                payment_purpose: 'new_invoice',
             }))
 
             const completeSuccess = await invoiceService.complete({
