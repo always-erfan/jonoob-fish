@@ -23,8 +23,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "db:studio": "node scripts/db-studio.mjs",
-    "scale:studio": "node scripts/scale-studio.mjs",
-    "pos:studio": "node scripts/pos-studio.mjs"
+    "scale:studio": "node scripts/scale-studio.mjs"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

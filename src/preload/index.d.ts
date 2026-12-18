@@ -37,15 +37,6 @@ import type {
   CreditInvoiceInfo
 } from '../shared/types'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
-import type {
-  PosConfig,
-  PosDeviceDescriptor,
-  PosPaymentRequest,
-  PosPaymentResult,
-  PosProtocolDescriptor,
-  PosSerialFrame,
-  PosStatus
-} from '../shared/types'
 
 export interface ServiceResult<T = void> {
   success: boolean
@@ -277,33 +268,6 @@ export interface ScaleApi {
   removeAllListeners(): void
 }
 
-export interface PosApi {
-  getStatus(): Promise<ServiceResult<PosStatus>>
-  connect(): Promise<{ success: boolean; error?: string }>
-  disconnect(): Promise<{ success: boolean }>
-  getConfig(): Promise<ServiceResult<PosConfig>>
-  setConfig(config: PosConfig): Promise<ServiceResult>
-  getDevices(): Promise<ServiceResult<PosDeviceDescriptor[]>>
-  getProtocols(): Promise<ServiceResult<PosProtocolDescriptor[]>>
-  getFrames(limit?: number): Promise<ServiceResult<PosSerialFrame[]>>
-  clearFrames(): Promise<ServiceResult>
-  sendRaw(hex: string): Promise<ServiceResult>
-  startPayment(request: PosPaymentRequest): Promise<ServiceResult<PosPaymentResult>>
-  cancelPayment(): Promise<ServiceResult>
-  getActivePayment(): Promise<ServiceResult<PosPaymentResult | null>>
-
-  // Simulator methods
-  simulatorInjectRx(hex: string): Promise<ServiceResult>
-  simulatorError(message: string): Promise<ServiceResult>
-  simulatorClearError(): Promise<ServiceResult>
-
-  // Event listeners
-  onFrame(callback: (frame: PosSerialFrame) => void): void
-  onStatusChange(callback: (status: PosStatus) => void): void
-  onPaymentChange(callback: (payment: PosPaymentResult) => void): void
-  removeAllListeners(): void
-}
-
 export interface StoreSettings {
   store_name: string
   store_address: string
@@ -417,7 +381,6 @@ export interface Api {
   inventoryMovements: InventoryMovementsApi
   reports: ReportsApi
   scale: ScaleApi
-  pos: PosApi
   settings: SettingsApi
   backup: BackupApi
   credit: CreditApi

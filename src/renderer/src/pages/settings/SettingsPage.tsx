@@ -8,12 +8,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { settingsService } from '@/services/settings.service'
 import { logger } from '@/utils/logger'
 import { cn } from '@/libs/utils'
-import { PosSettingsPanel } from './PosSettingsPanel'
 import { SettingsField, SettingsSection, settingsInputClass } from './SettingsSection'
 import {
     ArrowUpLeft,
     Atom,
-    CreditCard,
     Cpu,
     Database,
     FileText,
@@ -68,12 +66,6 @@ const settingsSections = [
         label: 'رسید',
         caption: 'متن چاپ و پیش‌نمایش',
         icon: Printer,
-    },
-    {
-        value: 'pos',
-        label: 'کارتخوان',
-        caption: 'اتصال و پروتکل سریال',
-        icon: CreditCard,
     },
     {
         value: 'system',
@@ -190,7 +182,7 @@ export function SettingsPage() {
                                 </Badge>
                             </div>
                             <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-                                مدیریت اطلاعات فروشگاه، متن رسید، کارتخوان و اطلاعات سیستم
+                                مدیریت اطلاعات فروشگاه، متن رسید و اطلاعات سیستم
                             </p>
                         </div>
                     </div>
@@ -238,8 +230,7 @@ export function SettingsPage() {
                     <div className="hidden rounded-2xl border border-dashed border-border bg-secondary/30 p-4 lg:block">
                         <p className="text-[11px] font-medium text-foreground">نکته</p>
                         <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
-                            تغییرات فروشگاه و رسید پس از ذخیره اعمال می‌شوند. تنظیمات
-                            کارتخوان از تب خودش ذخیره می‌شود.
+                            تغییرات فروشگاه و رسید پس از ذخیره اعمال می‌شوند.
                         </p>
                     </div>
                 </div>
@@ -511,10 +502,6 @@ export function SettingsPage() {
                                 </div>
                             </section>
                         </div>
-                    </TabsContent>
-
-                    <TabsContent value="pos" className="mt-0">
-                        <PosSettingsPanel />
                     </TabsContent>
 
                     <TabsContent value="system" className="mt-0 space-y-4">

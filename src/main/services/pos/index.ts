@@ -1,7 +1,0 @@
-export type { IPosService } from './pos.interface'
-export { SimulatorPosService } from './simulator-pos.service'
-export { RealPosService } from './real-pos.service'
-export { createPosService } from './pos.factory'
-export { getPosDevice, listPosDevices } from './device-profiles'
-export { getPosProtocol, listPosProtocols, registerPosProtocol } from './protocols/protocol.registry'
-export type { PosFrameParser, PosPaymentSignal, PosProtocol } from './protocols/pos-protocol.interface'
