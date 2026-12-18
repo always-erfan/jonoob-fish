@@ -24,6 +24,7 @@ The user interface is Persian and right-to-left. All business data, including in
 ## Feature Summary
 
 - Point of sale with product search by name or barcode, category filtering, cart-level discounts, split payments across multiple rows (cash, card, credit, transfer), and F8 checkout.
+- Quick checkout bar beneath the product list for repeat cash or bank-card sales: one-click invoice registration without opening the payment modal, selectable bank card chips, and inline bank-card creation.
 - Weight-based selling using an RS232 scale, with live readings, gram-level quantities, and per-row weight refresh inside the cart.
 - Inventory tracking with automatic stock reduction on completed sales, stock restoration on voided invoices, and an inventory movement ledger.
 - Customer accounts with credit sales, outstanding balances, invoice-level credit settlement, and a customer ledger.
@@ -153,7 +154,7 @@ jonoob-fish/
 | Route            | Module           | Responsibilities                                                              |
 | ---------------- | ---------------- | ----------------------------------------------------------------------------- |
 | `/`              | Dashboard        | Sales totals, sales trend, payment method distribution, invoice counts        |
-| `/pos`           | Point of sale    | Product grid, live scale panel, cart, discounts, checkout                    |
+| `/pos`           | Point of sale    | Product grid, quick cash/card checkout, live scale panel, cart, discounts     |
 | `/products`      | Products         | Product CRUD, price and unit management, low-stock indicators                 |
 | `/categories`    | Categories       | Category CRUD and activation state                                            |
 | `/customers`     | Customers        | Customer CRUD, debtor list, profile navigation                                |
