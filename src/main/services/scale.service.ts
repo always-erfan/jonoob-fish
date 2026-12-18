@@ -26,7 +26,7 @@ export class ScaleService {
 
   constructor() {
     this.config = {
-      useSimulator: true,
+      useSimulator: false,
       port: 'AUTO',
       baudRate: 9600
     }
