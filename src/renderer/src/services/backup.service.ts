@@ -50,7 +50,7 @@ export const backupService = {
                 toast.error(result.error || 'خطا در بازیابی')
                 return false
             }
-            toast.success('بازیابی با موفقیت انجام شد. برنامه ری‌استارت می‌شود.')
+            toast.success('بازیابی با موفقیت انجام شد و اتصال دیتابیس بازنشانی شد')
             return true
         } catch (error) {
             toast.dismiss()
@@ -72,6 +72,23 @@ export const backupService = {
         } catch (error) {
             logger.error('Failed to delete backup', error)
             toast.error('خطای غیرمنتظره در حذف پشتیبان')
+            return false
+        }
+    },
+
+    async download(filename: string): Promise<boolean> {
+        try {
+            const result = await window.api.backup.download(filename)
+            if (!result.success) {
+                if (result.error === 'CANCELLED') return false
+                toast.error(result.error || 'خطا در دانلود پشتیبان')
+                return false
+            }
+            toast.success(`فایل در ${result.data?.filepath} ذخیره شد`)
+            return true
+        } catch (error) {
+            logger.error('Failed to download backup', error)
+            toast.error('خطای غیرمنتظره در دانلود پشتیبان')
             return false
         }
     },

@@ -228,6 +228,7 @@ const api = {
     list: () => ipcRenderer.invoke('backup:list'),
     restore: (filename: string) => ipcRenderer.invoke('backup:restore', filename),
     delete: (filename: string) => ipcRenderer.invoke('backup:delete', filename),
+    download: (filename: string) => ipcRenderer.invoke('backup:download', filename),
     getDir: () => ipcRenderer.invoke('backup:getDir'),
     export: (exportPath: string) => ipcRenderer.invoke('backup:export', exportPath)
   },

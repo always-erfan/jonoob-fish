@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { backupService } from '@/services/backup.service'
 import { toast } from 'sonner'
-import { Database, Download, Trash2, RefreshCw, HardDrive } from 'lucide-react'
+import { Database, Download, Trash2, RefreshCw, HardDrive, Upload } from 'lucide-react'
 
 
 
@@ -36,12 +36,20 @@ export function BackupPage() {
     const [backups, setBackups] = useState<BackupInfo[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
+    const [backupDir, setBackupDir] = useState<string>('')
     const [restoreDialogOpen, setRestoreDialogOpen] = useState(false)
     const [backupToRestore, setBackupToRestore] = useState<BackupInfo | null>(null)
+    const [busyFilename, setBusyFilename] = useState<string | null>(null)
 
     useEffect(() => {
         loadBackups()
+        loadBackupDir()
     }, [])
+
+    const loadBackupDir = async () => {
+        const dir = await backupService.getDir()
+        if (dir) setBackupDir(dir)
+    }
 
     const loadBackups = async () => {
         setIsLoading(true)
@@ -68,12 +76,18 @@ export function BackupPage() {
         if (backupToRestore) {
             const success = await backupService.restore(backupToRestore.filename)
             if (success) {
-                toast.info('برنامه در حال ری‌استارت است...')
-                // TODO: Restart app
+                toast.info('داده‌ها بازیابی شد. صفحه در حال بازنشانی است...')
+                window.location.reload()
             }
             setRestoreDialogOpen(false)
             setBackupToRestore(null)
         }
+    }
+
+    const handleDownload = async (backup: BackupInfo) => {
+        setBusyFilename(backup.filename)
+        await backupService.download(backup.filename)
+        setBusyFilename(null)
     }
 
     const handleDelete = async (filename: string) => {
@@ -128,8 +142,8 @@ export function BackupPage() {
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-sm text-muted-foreground font-mono">
-                        %APPDATA%/jonoob-fish/backups/
+                    <p className="text-sm text-muted-foreground font-mono" dir="ltr">
+                        {backupDir || '...'}
                     </p>
                 </CardContent>
             </Card>
@@ -171,8 +185,17 @@ export function BackupPage() {
                                                 size="sm"
                                                 onClick={() => handleRestore(backup)}
                                             >
-                                                <Download className="ml-2 h-4 w-4" />
+                                                <Upload className="ml-2 h-4 w-4" />
                                                 بازیابی
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={busyFilename === backup.filename}
+                                                onClick={() => handleDownload(backup)}
+                                            >
+                                                <Download className="ml-2 h-4 w-4" />
+                                                دانلود
                                             </Button>
                                             <Button
                                                 variant="ghost"
