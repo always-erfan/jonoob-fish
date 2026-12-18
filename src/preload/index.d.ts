@@ -316,6 +316,7 @@ export interface BackupApi {
   restore(filename: string): Promise<ServiceResult>
   delete(filename: string): Promise<ServiceResult>
   getDir(): Promise<ServiceResult<{ path: string }>>
+  download(filename: string): Promise<ServiceResult<{ filepath: string }>>
   export(exportPath: string): Promise<ServiceResult<BackupInfo>>
 }
 

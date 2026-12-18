@@ -74,14 +74,16 @@ export const invoiceService = {
         }
     },
 
-    async complete(data: CompleteInvoiceData): Promise<boolean> {
+    async complete(data: CompleteInvoiceData, options?: { silent?: boolean }): Promise<boolean> {
         try {
             const result = await window.api.invoices.complete(data)
             if (!result.success) {
                 toast.error(result.error || 'خطا در نهایی‌سازی فاکتور')
                 return false
             }
-            toast.success('فاکتور با موفقیت ثبت شد')
+            if (!options?.silent) {
+                toast.success('فاکتور با موفقیت ثبت شد')
+            }
             return true
         } catch (error) {
             logger.error('Failed to complete invoice', error)

@@ -24,13 +24,14 @@ The user interface is Persian and right-to-left. All business data, including in
 ## Feature Summary
 
 - Point of sale with product search by name or barcode, category filtering, cart-level discounts, split payments across multiple rows (cash, card, credit, transfer), and F8 checkout.
+- Quick checkout bar beneath the product list for repeat cash or bank-card sales: one-click invoice registration without opening the payment modal, selectable bank card chips, and inline bank-card creation.
 - Weight-based selling using an RS232 scale, with live readings, gram-level quantities, and per-row weight refresh inside the cart.
 - Inventory tracking with automatic stock reduction on completed sales, stock restoration on voided invoices, and an inventory movement ledger.
 - Customer accounts with credit sales, outstanding balances, invoice-level credit settlement, and a customer ledger.
 - Shift management with opening cash, closing cash, expected cash, and reconciliation data.
 - Expense tracking by shift and category.
 - Shift-end reporting with payment summaries, bank-card summaries, credit summary, void summary, expense breakdown, sales by product, and cash reconciliation.
-- Database backup, restore, and deletion from the application.
+- Database backup, restore, download, and deletion from the application. Backups are consistent SQLite snapshots and a restore swaps the live database and reopens the connection immediately.
 - RS232 scale integration with real and simulator implementations.
 - Local developer tools for inspecting the database and exercising serial hardware outside the application.
 
@@ -153,7 +154,7 @@ jonoob-fish/
 | Route            | Module           | Responsibilities                                                              |
 | ---------------- | ---------------- | ----------------------------------------------------------------------------- |
 | `/`              | Dashboard        | Sales totals, sales trend, payment method distribution, invoice counts        |
-| `/pos`           | Point of sale    | Product grid, live scale panel, cart, discounts, checkout                    |
+| `/pos`           | Point of sale    | Product grid, quick cash/card checkout, live scale panel, cart, discounts     |
 | `/products`      | Products         | Product CRUD, price and unit management, low-stock indicators                 |
 | `/categories`    | Categories       | Category CRUD and activation state                                            |
 | `/customers`     | Customers        | Customer CRUD, debtor list, profile navigation                                |
@@ -161,7 +162,7 @@ jonoob-fish/
 | `/bank-cards`    | Bank cards       | Bank card records used by card payment methods                                |
 | `/shifts`        | Shifts           | Open and close shifts with cash reconciliation inputs                         |
 | `/expenses`      | Expenses         | Expense CRUD scoped to a shift                                                |
-| `/backup`        | Backup           | Create, list, restore, and delete database backups                            |
+| `/backup`        | Backup           | Create, list, restore, download, and delete database backups                  |
 | `/reports`       | Reports          | Shift-end report with print-oriented layout                                   |
 | `/settings`      | Settings         | Store profile, receipt text, system information                              |
 
@@ -271,7 +272,7 @@ The preload script exposes the following namespaces on `window.api`:
 | `reports`            | `generateShiftReport`, `getDailySummary`, `getSalesByDateRange`, `getTopSellingProducts` |
 | `scale`              | `connect`, `disconnect`, `getStatus`, `onWeightChange`                                   |
 | `settings`           | `getStoreSettings`, `setStoreSettings`, `get`, `set`                                     |
-| `backup`             | `create`, `list`, `restore`, `delete`, `export`                                          |
+| `backup`             | `create`, `list`, `restore`, `delete`, `download`, `export`                              |
 | `credit`             | `getCreditInvoices`, `getCustomerLedger`, `receivePayment`, `getSettlementsByShift`      |
 
 Event channels currently emitted by the main process:
@@ -347,6 +348,7 @@ Vitest is configured for a Node environment and discovers tests matching `src/**
 Current coverage focus:
 
 - `src/main/services/__tests__/settings.service.test.ts`: settings behavior.
+- `src/main/services/__tests__/backup.service.test.ts`: consistent snapshots, restore with connection reopen, filename validation, download and delete.
 - `src/renderer/src/utils/weight.test.ts`: gram and kilogram conversion helpers.
 
 Coverage reports are produced with the V8 provider and written to `coverage/`.
@@ -385,7 +387,8 @@ Pipeline steps:
 - The application is local-first. It does not include a remote API, cloud synchronization, or telemetry.
 - Only masked card identifiers should be stored in the database. Raw card numbers and PIN data must never be persisted.
 - Database backups contain all business and customer data. Store and transfer them as sensitive files.
-- Restoring a backup replaces the live database file. Restart the application after a restore so that the SQLite connection is reopened against the restored file.
+- Backups are created with SQLite `VACUUM INTO`, so they are transactionally consistent and include data still in the WAL. Restoring validates the backup with `PRAGMA integrity_check`, snapshots the current database as `pre-restore-*.db`, swaps the file atomically and reopens the SQLite connection in place.
+- The download action opens a native Save dialog and copies the selected backup to the chosen location.
 - The default `admin` account uses a placeholder password and no hashing. Before any shared or production deployment, replace the credential handling and add an authentication gate.
 
 ## Known Limitations
@@ -393,7 +396,6 @@ Pipeline steps:
 - No authentication or authorization layer is wired into the renderer, despite the presence of users and roles in the data model.
 - Scale hardware configuration is kept in the main process for the current session and is not persisted to the settings table.
 - The real scale parser assumes a fixed 4-byte little-endian frame. Other scale models require a matching parser implementation.
-- Restoring a backup does not reopen the database connection automatically.
 - `schema.md` and the runtime SQL models can diverge. The models are the source of truth.
 - Monetary values are stored as SQLite `REAL`. For stricter accounting guarantees, integer minor units would be preferable in a future schema revision.
 - Some IPC domains, such as users, activity logs, and inventory movement history, have services and preload methods but no dedicated renderer page.

@@ -3,6 +3,7 @@ import { ProductGrid } from './ProductGrid'
 import { Cart } from './Cart'
 import { ScaleDisplay } from './ScaleDisplay'
 import { PaymentModal } from './PaymentModal'
+import { QuickCheckout } from './QuickCheckout'
 import { useCartStore } from '@/stores/cartStore'
 import { useScaleStore } from '@/stores/scaleStore'
 import { scaleService } from '@/services/scale.service'
@@ -41,6 +42,11 @@ export function POSPage() {
         setShowPaymentModal(false)
     }
 
+    const handleQuickCheckoutComplete = () => {
+        clearCart()
+        setCustomer(null)
+    }
+
     return (
         <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto xl:overflow-hidden">
             <div className="flex shrink-0 items-center justify-between gap-3">
@@ -54,6 +60,7 @@ export function POSPage() {
             <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
                 <section className="flex min-h-[260px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-white p-3 md:p-4">
                     <ProductGrid />
+                    <QuickCheckout customer={customer} onComplete={handleQuickCheckoutComplete} />
                 </section>
                 <aside className="flex min-h-[350px] w-full shrink-0 flex-col gap-3 xl:w-[390px] 2xl:w-[420px]">
                     <ScaleDisplay />

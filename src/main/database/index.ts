@@ -124,8 +124,18 @@ export const seedDefaultData = (): void => {
 
 export const closeDatabase = (): void => {
   if (db) {
+    try {
+      db.pragma('wal_checkpoint(TRUNCATE)')
+    } catch {
+      // Checkpoint is best-effort; closing the connection still flushes WAL
+    }
     db.close()
     db = null
     console.log('Database connection closed')
   }
+}
+
+export const reopenDatabase = (): void => {
+  closeDatabase()
+  initDatabase()
 }

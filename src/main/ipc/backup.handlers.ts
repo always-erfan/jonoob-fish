@@ -1,5 +1,9 @@
-import { ipcMain } from 'electron'
+import { ipcMain, type BrowserWindow } from 'electron'
 import { backupService } from '../services/backup.service'
+
+export const setBackupMainWindow = (window: BrowserWindow): void => {
+  backupService.setMainWindow(window)
+}
 
 export const registerBackupHandlers = (): void => {
   ipcMain.handle('backup:create', () => backupService.createBackup())
@@ -11,6 +15,9 @@ export const registerBackupHandlers = (): void => {
     backupService.deleteBackup(filename)
   )
   ipcMain.handle('backup:getDir', () => backupService.getBackupDir())
+  ipcMain.handle('backup:download', (_event, filename: string) =>
+    backupService.downloadBackup(filename)
+  )
   ipcMain.handle('backup:export', (_event, exportPath: string) =>
     backupService.exportBackup(exportPath)
   )

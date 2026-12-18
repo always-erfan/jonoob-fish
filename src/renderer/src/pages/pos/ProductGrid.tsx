@@ -53,7 +53,7 @@ export function ProductGrid() {
     })
 
     return (
-        <div className="flex h-full min-h-0 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
             {/* Search & Filter */}
             <div className="mb-3 flex shrink-0 gap-2">
                 <div className="relative flex-1">
