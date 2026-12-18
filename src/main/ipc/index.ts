@@ -11,7 +11,6 @@ import { registerPaymentHandlers } from './payment.handlers'
 import { registerInventoryMovementHandlers } from './inventory-movement.handlers'
 import { registerReportHandlers } from './report.handlers'
 import { registerScaleHandlers } from './scale.handlers'
-import { registerPosHandlers } from './pos.handlers'
 import { registerSettingHandlers } from './setting.handlers'
 import { registerBackupHandlers } from './backup.handlers'
 import { registerCreditHandlers } from './credit.handlers'
@@ -30,7 +29,6 @@ export const registerIpcHandlers = (): void => {
   registerInventoryMovementHandlers()
   registerReportHandlers()
   registerScaleHandlers()
-  registerPosHandlers()
   registerSettingHandlers()
   registerBackupHandlers()
   registerCreditHandlers()
