@@ -39,7 +39,8 @@ export function ProductGrid() {
 
     const loadCategories = async () => {
         const data = await categoryService.getAll()
-        setCategories(data)
+        const cat = data.filter(i => i.active)
+        setCategories(cat)
     }
 
     const filteredProducts = products.filter((product) => {
