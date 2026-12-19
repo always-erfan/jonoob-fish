@@ -8,7 +8,24 @@ export type { BankCard, CreateBankCardInput, UpdateBankCardInput } from './bank-
 
 export type { User, UserRole, CreateUserInput, UpdateUserInput } from './user.types'
 
-export type { Shift, ShiftType, ShiftStatus, OpenShiftInput, CloseShiftInput } from './shift.types'
+export type {
+  Shift,
+  ShiftType,
+  ShiftStatus,
+  ShiftSortField,
+  ShiftSortOrder,
+  ShiftListParams,
+  ShiftListResult,
+  OpenShiftInput,
+  CloseShiftInput
+} from './shift.types'
+
+export type {
+  ShiftDetail,
+  ShiftDetailInvoice,
+  ShiftDetailPayment,
+  ShiftDetailActivityLog
+} from './shift-detail.types'
 
 export type {
   Invoice,

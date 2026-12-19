@@ -12,10 +12,27 @@ import {
 } from '@/components/ui/select'
 import { reportService } from '@/services/report.service'
 import { logger } from '@/utils/logger'
-import { FileText, Printer, Calculator, TrendingDown, TrendingUp, DollarSign } from 'lucide-react'
-import type { ShiftReport, Shift } from 'src/shared/types'
+import {
+    FileText,
+    Printer,
+    Calculator,
+    TrendingDown,
+    TrendingUp,
+    DollarSign,
+    RotateCcw,
+} from 'lucide-react'
+import type { ShiftReport, Shift, GenerateShiftReportInput } from 'src/shared/types'
 
 const fmt = (n: number) => new Intl.NumberFormat('fa-IR').format(Math.round(n))
+const fmtQuantity = (n: number) =>
+    new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(n)
+
+const parseNumericInput = (value: string): number | null => {
+    const trimmed = value.trim()
+    if (trimmed === '') return null
+    const parsed = Number(trimmed)
+    return Number.isFinite(parsed) ? parsed : null
+}
 
 const cell = 'border border-black px-1 py-0.5'
 const headCell = 'border border-black bg-gray-200 px-1 py-0.5 font-bold text-center'
@@ -39,6 +56,9 @@ function PrintReport({ report }: { report: ShiftReport }) {
             : []),
         ...(sb.additions.non_printed_sales > 0
             ? [{ qty: '۱', name: 'فروش بدون پرینت', amount: sb.additions.non_printed_sales }]
+            : []),
+        ...(sb.additions.non_weighted_sales > 0
+            ? [{ qty: '۱', name: 'فروش اقلام بدون وزن', amount: sb.additions.non_weighted_sales }]
             : []),
     ]
     const expenseRows = report.expense_summary.by_category
@@ -65,6 +85,12 @@ function PrintReport({ report }: { report: ShiftReport }) {
     const summaryRows: Array<{ label: string; value: number | null; bold?: boolean }> = [
         { label: 'کل فروش ثبت‌شده (ترازو)', value: sb.total_scale_amount },
         { label: 'کسر: کارتخوان', value: -sb.deductions.card_payments },
+        ...(sb.deductions.transfer_payments > 0
+            ? [{ label: 'کسر: انتقال وجه', value: -sb.deductions.transfer_payments }]
+            : []),
+        ...(sb.deductions.mixed_payments > 0
+            ? [{ label: 'کسر: ترکیبی', value: -sb.deductions.mixed_payments }]
+            : []),
         { label: 'کسر: برگشتی', value: -sb.deductions.voided_invoices },
         { label: 'کسر: هزینه‌ها', value: -sb.deductions.expenses },
         { label: 'کسر: نسیه چاپ‌شده', value: -sb.deductions.credit_sales },
@@ -75,8 +101,13 @@ function PrintReport({ report }: { report: ShiftReport }) {
         { label: 'فروش متفرقه', value: sb.additions.miscellaneous_sales },
         { label: 'وصول مطالبات', value: sb.additions.settlements },
         { label: 'فروش بدون پرینت', value: sb.additions.non_printed_sales },
+        ...(sb.additions.non_weighted_sales > 0
+            ? [{ label: 'فروش اقلام بدون وزن', value: sb.additions.non_weighted_sales }]
+            : []),
         { label: 'جمع اضافات', value: sb.total_additions, bold: true },
         { label: 'دریافتی از صندوقدار', value: sb.cash_from_cashier, bold: true },
+        { label: 'موجودی اولیه', value: report.cash_reconciliation.opening_cash },
+        { label: 'موجودی مورد انتظار', value: report.cash_reconciliation.expected_cash, bold: true },
         { label: 'موجودی شمارش‌شده', value: report.cash_reconciliation.actual_cash },
         { label: 'کسر و اضافات', value: report.cash_reconciliation.difference, bold: true },
         { label: 'چک', value: null },
@@ -140,7 +171,7 @@ function PrintReport({ report }: { report: ShiftReport }) {
                             <tr key={i}>
                                 <td className={cell}>{s ? '' : ''}</td>
                                 <td className={cell}>{s?.product_name ?? ''}</td>
-                                <td className={cell}>{s ? fmt(s.total_quantity) : ''}</td>
+                                <td className={cell}>{s ? fmtQuantity(s.total_quantity) : ''}</td>
                                 <td className={cell}>{s ? fmt(s.total_sales) : ''}</td>
                                 <td className={cell}>{inc?.qty ?? ''}</td>
                                 <td className={cell}>{inc?.name ?? ''}</td>
@@ -220,6 +251,7 @@ export default function ReportsPage() {
     const [shifts, setShifts] = useState<Shift[]>([])
     const [selectedShiftId, setSelectedShiftId] = useState<string>('')
     const [report, setReport] = useState<ShiftReport | null>(null)
+    const [scaleAmount, setScaleAmount] = useState<string>('')
     const [actualCash, setActualCash] = useState<string>('')
     const [isLoading, setIsLoading] = useState(false)
 
@@ -249,8 +281,16 @@ export default function ReportsPage() {
         try {
             const reportData = await reportService.generateShiftReport({ shift_id: shiftId })
             setReport(reportData)
-            if (reportData?.cash_reconciliation.actual_cash) {
-                setActualCash(reportData.cash_reconciliation.actual_cash.toString())
+            if (reportData) {
+                setScaleAmount(reportData.scale_breakdown.computed_scale_amount.toString())
+                setActualCash(
+                    reportData.cash_reconciliation.actual_cash !== null
+                        ? reportData.cash_reconciliation.actual_cash.toString()
+                        : ''
+                )
+            } else {
+                setScaleAmount('')
+                setActualCash('')
             }
         } catch (error) {
             logger.error('Failed to load shift report', error)
@@ -259,22 +299,54 @@ export default function ReportsPage() {
         }
     }
 
-    const handleRecalculate = async () => {
-        if (!selectedShiftId || !actualCash) return
+    const handleRecalculate = async (overrides?: {
+        total_scale_amount?: number
+        actual_cash?: number
+    }) => {
+        if (!selectedShiftId) return
+
+        const scaleTotal = overrides?.total_scale_amount ?? parseNumericInput(scaleAmount)
+        const parsedActualCash = actualCash.trim() === '' ? null : parseNumericInput(actualCash)
+        const actualCashValue = overrides?.actual_cash ?? parsedActualCash
+
+        if (scaleTotal === null || scaleTotal < 0) return
+        if (actualCash.trim() !== '' && actualCashValue === null) return
+
+        const payload: GenerateShiftReportInput = {
+            shift_id: Number(selectedShiftId),
+            total_scale_amount: scaleTotal,
+        }
+        if (actualCashValue !== null) {
+            payload.actual_cash = actualCashValue
+        }
 
         setIsLoading(true)
         try {
-            const reportData = await reportService.generateShiftReport({
-                shift_id: Number(selectedShiftId),
-                actual_cash: Number(actualCash)
-            })
-            setReport(reportData)
+            const reportData = await reportService.generateShiftReport(payload)
+            if (reportData) {
+                setReport(reportData)
+            }
         } catch (error) {
             logger.error('Failed to recalculate report', error)
         } finally {
             setIsLoading(false)
         }
     }
+
+    const handleResetScaleAmount = async () => {
+        if (!report) return
+        const computed = report.scale_breakdown.computed_scale_amount
+        setScaleAmount(computed.toString())
+        await handleRecalculate({ total_scale_amount: computed })
+    }
+
+    const parsedScaleAmount = parseNumericInput(scaleAmount)
+    const canRecalculate =
+        Boolean(selectedShiftId) &&
+        !isLoading &&
+        parsedScaleAmount !== null &&
+        parsedScaleAmount >= 0 &&
+        (actualCash.trim() === '' || parseNumericInput(actualCash) !== null)
 
     const handlePrint = () => {
         window.print()
@@ -361,13 +433,52 @@ export default function ReportsPage() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <div className="p-4 bg-blue-100 rounded-lg">
-                                    <div className="flex justify-between items-center">
-                                        <span className="font-bold text-lg">کل مبلغ ثبت شده در ترازو:</span>
-                                        <span className="text-2xl font-bold text-blue-700">
-                                            {formatPrice(report.scale_breakdown.total_scale_amount)} تومان
-                                        </span>
+                                <div className="p-4 bg-blue-100 rounded-lg space-y-3">
+                                    <label
+                                        htmlFor="total-scale-amount"
+                                        className="font-bold text-lg block"
+                                    >
+                                        کل مبلغ چاپ‌شده ترازو (تومان):
+                                    </label>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Input
+                                            id="total-scale-amount"
+                                            type="number"
+                                            min={0}
+                                            value={scaleAmount}
+                                            onChange={(e) => setScaleAmount(e.target.value)}
+                                            className="flex-1 bg-white text-lg font-bold"
+                                        />
+                                        <Button
+                                            onClick={() => handleRecalculate()}
+                                            disabled={!canRecalculate}
+                                        >
+                                            اعمال
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            onClick={handleResetScaleAmount}
+                                            disabled={
+                                                !canRecalculate ||
+                                                (parsedScaleAmount !== null &&
+                                                    parsedScaleAmount ===
+                                                        report.scale_breakdown.computed_scale_amount)
+                                            }
+                                        >
+                                            <RotateCcw className="ml-2 h-4 w-4" />
+                                            مقدار خودکار
+                                        </Button>
                                     </div>
+                                    <p className="text-sm text-blue-900">
+                                        مبلغ محاسبه‌شده خودکار از فروش اقلام وزن‌دار (کیلوگرم/گرم):{' '}
+                                        {formatPrice(report.scale_breakdown.computed_scale_amount)} تومان
+                                        {report.scale_breakdown.is_scale_amount_overridden &&
+                                            ' • ویرایش‌شده توسط کاربر'}
+                                    </p>
+                                    <p className="text-xs text-blue-800">
+                                        این مبلغ فقط شامل اقلام وزن‌دار است؛ در صورت نیاز می‌توانید آن را
+                                        با مبلغ چاپ‌شده ترازو هماهنگ کنید.
+                                    </p>
                                 </div>
                                 <div className="space-y-2">
                                     <h4 className="font-semibold text-destructive flex items-center gap-2">
@@ -379,6 +490,18 @@ export default function ReportsPage() {
                                             <span className="text-muted-foreground">مبلغ کل کارتخوان‌ها:</span>
                                             <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.card_payments)}</span>
                                         </div>
+                                        {report.scale_breakdown.deductions.transfer_payments > 0 && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-muted-foreground">انتقال وجه:</span>
+                                                <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.transfer_payments)}</span>
+                                            </div>
+                                        )}
+                                        {report.scale_breakdown.deductions.mixed_payments > 0 && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-muted-foreground">پرداخت ترکیبی:</span>
+                                                <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.mixed_payments)}</span>
+                                            </div>
+                                        )}
                                         <div className="flex justify-between text-sm">
                                             <span className="text-muted-foreground">برگشتی‌ها:</span>
                                             <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.voided_invoices)}</span>
@@ -433,6 +556,12 @@ export default function ReportsPage() {
                                         <span className="text-muted-foreground">فروش بدون پرینت:</span>
                                         <span className="font-medium text-green-600">+{formatPrice(report.scale_breakdown.additions.non_printed_sales)}</span>
                                     </div>
+                                    {report.scale_breakdown.additions.non_weighted_sales > 0 && (
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">فروش اقلام بدون وزن:</span>
+                                            <span className="font-medium text-green-600">+{formatPrice(report.scale_breakdown.additions.non_weighted_sales)}</span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between border-t pt-2 mt-2">
                                         <span className="font-bold">جمع اضافات:</span>
                                         <span className="font-bold text-green-600">+{formatPrice(report.scale_breakdown.total_additions)} تومان</span>
@@ -480,7 +609,10 @@ export default function ReportsPage() {
                                             placeholder="مبلغ را وارد کنید"
                                             className="flex-1"
                                         />
-                                        <Button onClick={handleRecalculate} disabled={isLoading || !actualCash}>
+                                        <Button
+                                            onClick={() => handleRecalculate()}
+                                            disabled={!canRecalculate}
+                                        >
                                             محاسبه مجدد
                                         </Button>
                                     </div>

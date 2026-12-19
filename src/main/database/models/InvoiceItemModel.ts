@@ -111,4 +111,47 @@ export class InvoiceItemModel extends BaseModel {
     )
     return result?.count ?? 0
   }
+
+  getNormalSalesBreakdownByShift(
+    shiftId: number,
+    status: 'completed' | 'voided' = 'completed'
+  ): {
+    weighted_gross: number
+    weighted_discount: number
+    weighted_net: number
+    non_weighted_net: number
+  } {
+    const result = this._rawQueryOne<{
+      weighted_gross: number
+      weighted_discount: number
+      weighted_net: number
+      non_weighted_net: number
+    }>(
+      `
+      SELECT
+        COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.unit, 'piece')) IN ('kg', 'gram')
+          THEN ii.quantity * ii.unit_price ELSE 0 END), 0) as weighted_gross,
+        COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.unit, 'piece')) IN ('kg', 'gram')
+          THEN ii.discount ELSE 0 END), 0) as weighted_discount,
+        COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.unit, 'piece')) IN ('kg', 'gram')
+          THEN ii.total ELSE 0 END), 0) as weighted_net,
+        COALESCE(SUM(CASE WHEN LOWER(COALESCE(p.unit, 'piece')) NOT IN ('kg', 'gram')
+          THEN ii.total ELSE 0 END), 0) as non_weighted_net
+      FROM invoice_items ii
+      JOIN invoices i ON ii.invoice_id = i.id
+      JOIN products p ON ii.product_id = p.id
+      WHERE i.shift_id = ?
+        AND i.status = ?
+        AND COALESCE(i.sale_type, 'normal') = 'normal'
+      `,
+      [shiftId, status]
+    )
+
+    return {
+      weighted_gross: result?.weighted_gross ?? 0,
+      weighted_discount: result?.weighted_discount ?? 0,
+      weighted_net: result?.weighted_net ?? 0,
+      non_weighted_net: result?.non_weighted_net ?? 0
+    }
+  }
 }

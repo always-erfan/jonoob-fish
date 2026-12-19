@@ -23,6 +23,9 @@ import type {
   UpdateUserInput,
   OpenShiftInput,
   CloseShiftInput,
+  ShiftListParams,
+  ShiftListResult,
+  ShiftDetail,
   CreateExpenseInput,
   CreateActivityLogInput,
   CreateInvoiceInput,
@@ -108,6 +111,8 @@ export interface UsersApi {
 
 export interface ShiftsApi {
   getAll(): Promise<ServiceResult<Shift[]>>
+  list(params?: ShiftListParams): Promise<ServiceResult<ShiftListResult>>
+  getDetails(id: number): Promise<ServiceResult<ShiftDetail>>
   getById(id: number): Promise<ServiceResult<Shift>>
   getOpenShift(): Promise<ServiceResult<Shift>>
   getUserShifts(userId: number): Promise<ServiceResult<Shift[]>>

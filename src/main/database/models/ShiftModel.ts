@@ -1,5 +1,11 @@
 import { BaseModel } from '../BaseModel'
-import type { Shift, OpenShiftInput, CloseShiftInput } from '../../../shared/types'
+import type {
+  Shift,
+  ShiftListParams,
+  ShiftSortField,
+  OpenShiftInput,
+  CloseShiftInput
+} from '../../../shared/types'
 
 export class ShiftModel extends BaseModel {
   get tableName(): string {
@@ -69,6 +75,47 @@ export class ShiftModel extends BaseModel {
     `,
       [date]
     )
+  }
+
+  findPaginated(params: ShiftListParams = {}): {
+    items: Shift[]
+    total: number
+    page: number
+    pageSize: number
+  } {
+    const page = Number.isFinite(params.page) ? Math.max(1, Math.floor(params.page!)) : 1
+    const rawPageSize = Number.isFinite(params.pageSize) ? Math.floor(params.pageSize!) : 10
+    const pageSize = Math.min(100, Math.max(1, rawPageSize))
+
+    const sortExpressions: Record<ShiftSortField, string> = {
+      id: 'id',
+      type: 'type',
+      status: 'status',
+      start_time: 'start_time',
+      end_time: 'end_time',
+      opening_cash: 'opening_cash',
+      closing_cash: 'closing_cash',
+      expected_cash: 'expected_cash',
+      difference:
+        '(CASE WHEN closing_cash IS NULL OR expected_cash IS NULL THEN NULL ELSE closing_cash - expected_cash END)'
+    }
+    const sortBy: ShiftSortField =
+      params.sortBy && params.sortBy in sortExpressions ? params.sortBy : 'start_time'
+    const direction = params.sortOrder === 'asc' ? 'ASC' : 'DESC'
+    const orderExpression = sortExpressions[sortBy]
+
+    const total =
+      this._rawQueryOne<{ count: number }>('SELECT COUNT(*) as count FROM shifts')?.count ?? 0
+    const items = this._rawQuery<Shift>(
+      `
+      SELECT * FROM shifts
+      ORDER BY ${orderExpression} ${direction}, id ${direction}
+      LIMIT ? OFFSET ?
+      `,
+      [pageSize, (page - 1) * pageSize]
+    )
+
+    return { items, total, page, pageSize }
   }
 
   openShift(data: OpenShiftInput): number {

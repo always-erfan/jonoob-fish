@@ -262,7 +262,7 @@ export function CustomerProfilePage() {
             )}
 
             {/* Tabs */}
-            <Tabs defaultValue="invoices" className="space-y-4">
+            <Tabs defaultValue="invoices" className="space-y-4" dir='rtl'>
                 <TabsList>
                     <TabsTrigger value="invoices">
                         <FileText className="ml-2 h-4 w-4" />
@@ -283,7 +283,7 @@ export function CustomerProfilePage() {
                 </TabsList>
 
                 {/* All Invoices Tab */}
-                <TabsContent value="invoices">
+                <TabsContent value="invoices" dir='rtl'>
                     <Card>
                         <CardHeader>
                             <CardTitle>تاریخچه فاکتورها</CardTitle>
@@ -309,8 +309,8 @@ export function CustomerProfilePage() {
                                     </TableHeader>
                                     <TableBody>
                                         {invoices.map((invoice) => (
-                                            <TableRow key={invoice.id}>
-                                                <TableCell className="font-mono text-sm">
+                                            <TableRow dir='rtl' key={invoice.id}>
+                                                <TableCell className="font-mono text-sm text-right!">
                                                     {invoice.invoice_number}
                                                 </TableCell>
                                                 <TableCell>
@@ -364,7 +364,7 @@ export function CustomerProfilePage() {
                                     <TableBody>
                                         {creditInvoices.map((invoice) => (
                                             <TableRow key={invoice.invoice_id}>
-                                                <TableCell className="font-mono text-sm">
+                                                <TableCell className="font-mono text-sm text-right!">
                                                     {invoice.invoice_number}
                                                 </TableCell>
                                                 <TableCell>

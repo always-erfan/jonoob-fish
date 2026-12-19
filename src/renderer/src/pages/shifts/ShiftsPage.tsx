@@ -1,7 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
 import {
     Table,
     TableBody,
@@ -12,32 +19,97 @@ import {
 } from '@/components/ui/table'
 import { OpenShiftForm } from './OpenShiftForm'
 import { CloseShiftForm } from './CloseShiftForm'
+import { ShiftDetailDialog } from './ShiftDetailDialog'
 import { useShiftStore } from '@/stores/shiftStore'
+import { shiftService } from '@/services/shift.service'
 import { logger } from '@/utils/logger'
-import { Clock, DollarSign, Plus, Lock } from 'lucide-react'
-import type { Shift } from 'src/shared/types'
+import {
+    ArrowUpDown,
+    ChevronDown,
+    ChevronUp,
+    Clock,
+    DollarSign,
+    Eye,
+    Lock,
+    Plus,
+} from 'lucide-react'
+import type { Shift, ShiftSortField, ShiftSortOrder } from 'src/shared/types'
+
+interface SortableHeadProps {
+    field: ShiftSortField
+    label: string
+    sortBy: ShiftSortField
+    sortOrder: ShiftSortOrder
+    onSort: (field: ShiftSortField) => void
+}
+
+function SortableHead({ field, label, sortBy, sortOrder, onSort }: SortableHeadProps) {
+    const active = sortBy === field
+    return (
+        <TableHead aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+            <button
+                type="button"
+                onClick={() => onSort(field)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-foreground"
+            >
+                {label}
+                {active ? (
+                    sortOrder === 'asc' ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                    )
+                ) : (
+                    <ArrowUpDown className="h-3.5 w-3.5 opacity-40" />
+                )}
+            </button>
+        </TableHead>
+    )
+}
 
 export function ShiftsPage() {
     const { currentShift, loadCurrentShift } = useShiftStore()
     const [shifts, setShifts] = useState<Shift[]>([])
+    const [total, setTotal] = useState(0)
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
+    const [sortBy, setSortBy] = useState<ShiftSortField>('start_time')
+    const [sortOrder, setSortOrder] = useState<ShiftSortOrder>('desc')
+    const [isLoadingShifts, setIsLoadingShifts] = useState(false)
     const [showOpenForm, setShowOpenForm] = useState(false)
     const [showCloseForm, setShowCloseForm] = useState(false)
+    const [detailShiftId, setDetailShiftId] = useState<number | null>(null)
 
-    useEffect(() => {
-        loadCurrentShift()
-        loadShifts()
-    }, [loadCurrentShift])
-
-    const loadShifts = async () => {
+    const loadShifts = useCallback(async () => {
+        setIsLoadingShifts(true)
         try {
-            const result = await window.api.shifts.getAll()
-            if (result.success && result.data) {
-                setShifts(result.data)
+            const result = await shiftService.list({ page, pageSize, sortBy, sortOrder })
+            if (result) {
+                setShifts(result.items)
+                setTotal(result.total)
+                if (page > result.totalPages) {
+                    setPage(result.totalPages)
+                }
+            } else {
+                setShifts([])
+                setTotal(0)
             }
         } catch (error) {
             logger.error('Failed to load shifts', error)
+            setShifts([])
+            setTotal(0)
+        } finally {
+            setIsLoadingShifts(false)
         }
-    }
+    }, [page, pageSize, sortBy, sortOrder])
+
+    useEffect(() => {
+        loadCurrentShift()
+    }, [loadCurrentShift])
+
+    useEffect(() => {
+        loadShifts()
+    }, [loadShifts])
 
     const handleOpenShift = () => {
         setShowOpenForm(true)
@@ -53,6 +125,25 @@ export function ShiftsPage() {
         loadCurrentShift()
         loadShifts()
     }
+
+    const handleSort = (field: ShiftSortField) => {
+        if (sortBy === field) {
+            setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+        } else {
+            setSortBy(field)
+            setSortOrder(field === 'type' || field === 'status' ? 'asc' : 'desc')
+        }
+        setPage(1)
+    }
+
+    const handlePageSizeChange = (value: string) => {
+        setPageSize(Number(value))
+        setPage(1)
+    }
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+    const fromItem = total === 0 ? 0 : (page - 1) * pageSize + 1
+    const toItem = Math.min(page * pageSize, total)
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('fa-IR').format(price)
@@ -128,24 +219,91 @@ export function ShiftsPage() {
 
             {/* Shift History */}
             <div className="space-y-4">
-                <h2 className="text-xl font-semibold">تاریخچه شیفت‌ها</h2>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-xl font-semibold">تاریخچه شیفت‌ها</h2>
+                    <div className="flex items-center gap-2 text-sm">
+                        <span className="text-muted-foreground">تعداد در صفحه:</span>
+                        <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+                            <SelectTrigger className="h-9 w-[88px]">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {[10, 20, 50].map((size) => (
+                                    <SelectItem key={size} value={String(size)}>
+                                        {formatPrice(size)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+
                 <div className="data-table-shell">
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>نوع شیفت</TableHead>
-                                <TableHead>زمان شروع</TableHead>
-                                <TableHead>زمان پایان</TableHead>
-                                <TableHead>موجودی اولیه</TableHead>
-                                <TableHead>موجودی نهایی</TableHead>
-                                <TableHead>اختلاف</TableHead>
-                                <TableHead>وضعیت</TableHead>
+                                <SortableHead
+                                    field="type"
+                                    label="نوع شیفت"
+                                    sortBy={sortBy}
+                                    sortOrder={sortOrder}
+                                    onSort={handleSort}
+                                />
+                                <SortableHead
+                                    field="start_time"
+                                    label="زمان شروع"
+                                    sortBy={sortBy}
+                                    sortOrder={sortOrder}
+                                    onSort={handleSort}
+                                />
+                                <SortableHead
+                                    field="end_time"
+                                    label="زمان پایان"
+                                    sortBy={sortBy}
+                                    sortOrder={sortOrder}
+                                    onSort={handleSort}
+                                />
+                                <SortableHead
+                                    field="opening_cash"
+                                    label="موجودی اولیه"
+                                    sortBy={sortBy}
+                                    sortOrder={sortOrder}
+                                    onSort={handleSort}
+                                />
+                                <SortableHead
+                                    field="closing_cash"
+                                    label="موجودی نهایی"
+                                    sortBy={sortBy}
+                                    sortOrder={sortOrder}
+                                    onSort={handleSort}
+                                />
+                                <SortableHead
+                                    field="difference"
+                                    label="اختلاف"
+                                    sortBy={sortBy}
+                                    sortOrder={sortOrder}
+                                    onSort={handleSort}
+                                />
+                                <SortableHead
+                                    field="status"
+                                    label="وضعیت"
+                                    sortBy={sortBy}
+                                    sortOrder={sortOrder}
+                                    onSort={handleSort}
+                                />
+                                <TableHead>عملیات</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {shifts.length === 0 ? (
+                            {isLoadingShifts ? (
                                 <TableRow>
-                                    <TableCell colSpan={7} className="text-center py-8">
+                                    <TableCell colSpan={8} className="text-center py-8">
+                                        در حال بارگذاری...
+                                    </TableCell>
+                                </TableRow>
+                            ) : shifts.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={8} className="text-center py-8">
                                         شیفتی ثبت نشده است
                                     </TableCell>
                                 </TableRow>
@@ -195,18 +353,77 @@ export function ShiftsPage() {
                                                     <Badge variant="secondary">بسته</Badge>
                                                 )}
                                             </TableCell>
+                                            <TableCell>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => setDetailShiftId(shift.id!)}
+                                                >
+                                                    <Eye className="h-4 w-4" />
+                                                    جزئیات
+                                                </Button>
+                                            </TableCell>
                                         </TableRow>
                                     )
                                 })
                             )}
                         </TableBody>
                     </Table>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+                        <div className="text-sm text-muted-foreground">
+                            نمایش {formatPrice(fromItem)} تا {formatPrice(toItem)} از {formatPrice(total)} شیفت
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPage(1)}
+                                disabled={page <= 1 || isLoadingShifts}
+                            >
+                                اول
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                                disabled={page <= 1 || isLoadingShifts}
+                            >
+                                قبلی
+                            </Button>
+                            <span className="px-2 text-sm text-muted-foreground">
+                                صفحه {formatPrice(page)} از {formatPrice(totalPages)}
+                            </span>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+                                disabled={page >= totalPages || isLoadingShifts}
+                            >
+                                بعدی
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPage(totalPages)}
+                                disabled={page >= totalPages || isLoadingShifts}
+                            >
+                                آخر
+                            </Button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             {showOpenForm && <OpenShiftForm onClose={handleFormClose} />}
             {showCloseForm && currentShift && (
                 <CloseShiftForm shift={currentShift} onClose={handleFormClose} />
+            )}
+            {detailShiftId !== null && (
+                <ShiftDetailDialog
+                    shiftId={detailShiftId}
+                    onClose={() => setDetailShiftId(null)}
+                />
             )}
         </div>
     )

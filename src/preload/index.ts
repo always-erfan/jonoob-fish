@@ -12,6 +12,7 @@ import type {
   UpdateUserInput,
   OpenShiftInput,
   CloseShiftInput,
+  ShiftListParams,
   CreateExpenseInput,
   Expense,
   CreateActivityLogInput,
@@ -98,6 +99,8 @@ const api = {
 
   shifts: {
     getAll: () => ipcRenderer.invoke('shifts:getAll'),
+    list: (params?: ShiftListParams) => ipcRenderer.invoke('shifts:list', params ?? {}),
+    getDetails: (id: number) => ipcRenderer.invoke('shifts:getDetails', id),
     getById: (id: number) => ipcRenderer.invoke('shifts:getById', id),
     getOpenShift: () => ipcRenderer.invoke('shifts:getOpenShift'),
     getUserShifts: (userId: number) => ipcRenderer.invoke('shifts:getUserShifts', userId),

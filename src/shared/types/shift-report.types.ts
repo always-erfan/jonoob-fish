@@ -27,9 +27,13 @@ export interface ShiftReportCashReconciliation {
 }
 
 export interface ShiftReportScaleBreakdown {
+  computed_scale_amount: number
   total_scale_amount: number
+  is_scale_amount_overridden: boolean
   deductions: {
     card_payments: number
+    transfer_payments: number
+    mixed_payments: number
     voided_invoices: number
     expenses: number
     credit_sales: number
@@ -41,6 +45,7 @@ export interface ShiftReportScaleBreakdown {
     miscellaneous_sales: number
     settlements: number
     non_printed_sales: number
+    non_weighted_sales: number
   }
   total_additions: number
   cash_from_cashier: number
@@ -105,6 +110,7 @@ export interface ShiftReport {
       customer_name: string
       amount: number
       method: string
+      bank_card_id?: number | null
       created_at: string
     }>
   }
@@ -119,5 +125,6 @@ export interface ShiftReport {
 export interface GenerateShiftReportInput {
   shift_id: number
   actual_cash?: number
+  total_scale_amount?: number
   notes?: string
 }

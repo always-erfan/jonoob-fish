@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/libs/utils'
 import { LayoutDashboard, ShoppingCart, Package, FolderTree, Users, CreditCard, Clock, Receipt, Database, FileText, Settings } from 'lucide-react'
-import logo from '@/assets/images/logo.png'
+import logo from '@/assets/images/jonoob-fish.png'
 
 const menuItems = [
     { path: '/', label: 'داشبورد', icon: LayoutDashboard },
@@ -19,10 +19,9 @@ const menuItems = [
 export function Sidebar() {
     const location = useLocation()
     return (
-        <aside className="print:hidden z-20 flex h-full w-[76px] shrink-0 flex-col border-l border-border bg-white md:w-[232px]">
-            <div className="flex h-[76px] shrink-0 items-center justify-center gap-3 border-b border-border px-3 md:justify-start md:px-5">
-                <img src={logo} alt="ماهی جنوب" className="h-10 w-10 shrink-0 rounded-xl object-contain shadow-sm" />
-                <div className="hidden min-w-0 md:block"><h1 className="font-bold tracking-tight">ماهی جنوب</h1><p className="text-[11px] text-muted-foreground">سامانه مدیریت فروش</p></div>
+        <aside className="print:hidden z-20 flex h-full w-19 shrink-0 flex-col border-l border-border bg-white md:w-58">
+            <div className="flex h-19 shrink-0 items-center justify-center gap-3 border-b border-border px-3 md:justify-start md:px-5">
+                <img src={logo} alt="ماهی جنوب" className='w-full h-full ' />
             </div>
             <nav className="flex-1 overflow-y-auto px-2 py-4 md:px-3">
                 <p className="hidden px-3 pb-3 text-[10px] font-semibold tracking-wider text-muted-foreground md:block">منوی اصلی</p>
