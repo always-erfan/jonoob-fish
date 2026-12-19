@@ -6,6 +6,7 @@ import logo from '@/assets/images/jonoob-fish.png'
 const menuItems = [
     { path: '/', label: 'داشبورد', icon: LayoutDashboard },
     { path: '/pos', label: 'صندوق فروش', icon: ShoppingCart },
+    { path: '/invoices', label: 'فاکتورها', icon: Receipt },
     { path: '/products', label: 'محصولات', icon: Package },
     { path: '/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
     { path: '/customers', label: 'مشتریان', icon: Users },

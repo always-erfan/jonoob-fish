@@ -13,6 +13,9 @@ import type {
   OpenShiftInput,
   CloseShiftInput,
   ShiftListParams,
+  CustomerListParams,
+  InvoiceListParams,
+  UpdateInvoiceInput,
   CreateExpenseInput,
   Expense,
   CreateActivityLogInput,
@@ -59,6 +62,7 @@ const api = {
 
   customers: {
     getAll: () => ipcRenderer.invoke('customers:getAll'),
+    list: (params?: CustomerListParams) => ipcRenderer.invoke('customers:list', params ?? {}),
     getAllActive: () => ipcRenderer.invoke('customers:getAllActive'),
     getById: (id: number) => ipcRenderer.invoke('customers:getById', id),
     getByPhone: (phone: string) => ipcRenderer.invoke('customers:getByPhone', phone),
@@ -130,6 +134,8 @@ const api = {
 
   invoices: {
     getAll: () => ipcRenderer.invoke('invoices:getAll'),
+    list: (params?: InvoiceListParams) => ipcRenderer.invoke('invoices:list', params ?? {}),
+    getDetails: (id: number) => ipcRenderer.invoke('invoices:getDetails', id),
     getById: (id: number) => ipcRenderer.invoke('invoices:getById', id),
     getByNumber: (invoiceNumber: string) =>
       ipcRenderer.invoke('invoices:getByNumber', invoiceNumber),
@@ -140,6 +146,7 @@ const api = {
     create: (data: CreateInvoiceInput) => ipcRenderer.invoke('invoices:create', data),
     complete: (data: CompleteInvoiceData) => ipcRenderer.invoke('invoices:complete', data),
     void: (data: VoidInvoiceData) => ipcRenderer.invoke('invoices:void', data),
+    update: (data: UpdateInvoiceInput) => ipcRenderer.invoke('invoices:update', data),
     getShiftTotals: (shiftId: number) => ipcRenderer.invoke('invoices:getShiftTotals', shiftId),
     addItem: (data: CreateInvoiceItemInput) => ipcRenderer.invoke('invoices:addItem', data),
     updateItem: (itemId: number, data: Partial<InvoiceItem>) =>

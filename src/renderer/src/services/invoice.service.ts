@@ -5,8 +5,12 @@ import type {
     CreateInvoiceInput,
     CreateInvoiceItemInput,
     CreatePaymentInput,
+    InvoiceDetail,
     InvoiceItem,
-    Payment
+    InvoiceListParams,
+    InvoiceListResult,
+    Payment,
+    UpdateInvoiceInput
 } from 'src/shared/types'
 
 interface CompleteInvoiceData {
@@ -20,6 +24,50 @@ interface VoidInvoiceData {
     reason?: string
 }
 export const invoiceService = {
+    async list(params: InvoiceListParams = {}): Promise<InvoiceListResult | null> {
+        try {
+            const result = await window.api.invoices.list(params)
+            if (!result.success || !result.data) {
+                logger.error('Failed to list invoices', result.error)
+                return null
+            }
+            return result.data
+        } catch (error) {
+            logger.error('Failed to list invoices', error)
+            return null
+        }
+    },
+
+    async getDetails(id: number): Promise<InvoiceDetail | null> {
+        try {
+            const result = await window.api.invoices.getDetails(id)
+            if (!result.success || !result.data) {
+                logger.error('Failed to get invoice details', result.error)
+                return null
+            }
+            return result.data
+        } catch (error) {
+            logger.error('Failed to get invoice details', error)
+            return null
+        }
+    },
+
+    async update(data: UpdateInvoiceInput): Promise<InvoiceDetail | null> {
+        try {
+            const result = await window.api.invoices.update(data)
+            if (!result.success) {
+                toast.error(result.error || 'خطا در ویرایش فاکتور')
+                return null
+            }
+            toast.success('فاکتور با موفقیت ویرایش شد')
+            return result.data || null
+        } catch (error) {
+            logger.error('Failed to update invoice', error)
+            toast.error('خطای غیرمنتظره در ویرایش فاکتور')
+            return null
+        }
+    },
+
     async create(data: CreateInvoiceInput): Promise<{ id: number; invoice_number: string } | null> {
         try {
             const result = await window.api.invoices.create(data)

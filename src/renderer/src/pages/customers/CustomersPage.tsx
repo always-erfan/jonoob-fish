@@ -1,7 +1,14 @@
-import { useState } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
 import {
     Table,
     TableBody,
@@ -29,17 +36,20 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import { CustomerForm } from './CustomerForm'
-import { useCustomers } from '@/hooks/useCustomers'
 import { customerService } from '@/services/customer.service'
 import { toast } from 'sonner'
 import { Plus, Edit, Trash2, Search, DollarSign, User, Eye } from 'lucide-react'
 import type { Customer } from 'src/shared/types'
 import { useNavigate } from 'react-router-dom'
-
+import { logger } from '@/utils/logger'
 
 export function CustomersPage() {
-    const { customers, isLoading, refresh } = useCustomers()
+    const [customers, setCustomers] = useState<Customer[]>([])
+    const [total, setTotal] = useState(0)
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(10)
     const [searchQuery, setSearchQuery] = useState('')
+    const [isLoading, setIsLoading] = useState(false)
     const [showForm, setShowForm] = useState(false)
     const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -48,12 +58,46 @@ export function CustomersPage() {
     const [customerToSettle, setCustomerToSettle] = useState<Customer | null>(null)
     const navigate = useNavigate()
 
-    const filteredCustomers = customers.filter(
-        (customer) =>
-            customer.active === 1 &&
-            (customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                customer.phone?.includes(searchQuery))
-    )
+    const loadCustomers = useCallback(async () => {
+        setIsLoading(true)
+        try {
+            const result = await customerService.list({
+                page,
+                pageSize,
+                search: searchQuery,
+            })
+            if (result) {
+                setCustomers(result.items)
+                setTotal(result.total)
+                if (page > result.totalPages) {
+                    setPage(result.totalPages)
+                }
+            } else {
+                setCustomers([])
+                setTotal(0)
+            }
+        } catch (error) {
+            logger.error('Failed to load customers', error)
+            setCustomers([])
+            setTotal(0)
+        } finally {
+            setIsLoading(false)
+        }
+    }, [page, pageSize, searchQuery])
+
+    useEffect(() => {
+        loadCustomers()
+    }, [loadCustomers])
+
+    const handleSearchChange = (value: string) => {
+        setSearchQuery(value)
+        setPage(1)
+    }
+
+    const handlePageSizeChange = (value: string) => {
+        setPageSize(Number(value))
+        setPage(1)
+    }
 
     const handleAdd = () => {
         setEditingCustomer(null)
@@ -78,7 +122,7 @@ export function CustomersPage() {
     const confirmDelete = async () => {
         if (customerToDelete) {
             await customerService.delete(customerToDelete.id!)
-            refresh()
+            await loadCustomers()
             setDeleteDialogOpen(false)
             setCustomerToDelete(null)
         }
@@ -92,7 +136,7 @@ export function CustomersPage() {
             )
             if (success) {
                 toast.success(`بدهی ${customerToSettle.name} تسویه شد`)
-                refresh()
+                await loadCustomers()
             }
             setSettleDialogOpen(false)
             setCustomerToSettle(null)
@@ -102,12 +146,16 @@ export function CustomersPage() {
     const handleFormClose = () => {
         setShowForm(false)
         setEditingCustomer(null)
-        refresh()
+        loadCustomers()
     }
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('fa-IR').format(price)
     }
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+    const fromItem = total === 0 ? 0 : (page - 1) * pageSize + 1
+    const toItem = Math.min(page * pageSize, total)
 
     return (
         <div className="space-y-6">
@@ -122,15 +170,32 @@ export function CustomersPage() {
                 </Button>
             </div>
 
-            {/* Search */}
-            <div className="relative max-w-md">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                    placeholder="جستجوی نام یا شماره تماس..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pr-10"
-                />
+            {/* Search & page size */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-md">
+                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="جستجوی نام، شماره تماس یا آدرس..."
+                        value={searchQuery}
+                        onChange={(e) => handleSearchChange(e.target.value)}
+                        className="pr-10"
+                    />
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">تعداد در صفحه:</span>
+                    <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+                        <SelectTrigger className="h-9 w-[88px]">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {[10, 20, 50].map((size) => (
+                                <SelectItem key={size} value={String(size)}>
+                                    {formatPrice(size)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
 
             {/* Customers Table */}
@@ -153,14 +218,14 @@ export function CustomersPage() {
                                     در حال بارگذاری...
                                 </TableCell>
                             </TableRow>
-                        ) : filteredCustomers.length === 0 ? (
+                        ) : customers.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={6} className="text-center py-8">
                                     مشتری‌ای یافت نشد
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            filteredCustomers.map((customer) => (
+                            customers.map((customer) => (
                                 <TableRow key={customer.id}>
                                     <TableCell className="font-medium">
                                         <div className="flex items-center gap-2">
@@ -230,6 +295,50 @@ export function CustomersPage() {
                         )}
                     </TableBody>
                 </Table>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+                    <div className="text-sm text-muted-foreground">
+                        نمایش {formatPrice(fromItem)} تا {formatPrice(toItem)} از{' '}
+                        {formatPrice(total)} مشتری
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage(1)}
+                            disabled={page <= 1 || isLoading}
+                        >
+                            اول
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+                            disabled={page <= 1 || isLoading}
+                        >
+                            قبلی
+                        </Button>
+                        <span className="px-2 text-sm text-muted-foreground">
+                            صفحه {formatPrice(page)} از {formatPrice(totalPages)}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+                            disabled={page >= totalPages || isLoading}
+                        >
+                            بعدی
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPage(totalPages)}
+                            disabled={page >= totalPages || isLoading}
+                        >
+                            آخر
+                        </Button>
+                    </div>
+                </div>
             </div>
 
             {showForm && (

@@ -85,6 +85,7 @@ const expenseCategoryLabels: Record<string, string> = {
 const activityActionLabels: Record<string, string> = {
     COMPLETE_INVOICE: 'ثبت فاکتور',
     VOID_INVOICE: 'ابطال فاکتور',
+    EDIT_INVOICE: 'ویرایش فاکتور',
 }
 
 function StatCard({

@@ -1,6 +1,12 @@
 import { models } from '../database'
 import type { ServiceResult } from './service-result'
-import type { Customer, CreateCustomerInput, UpdateCustomerInput } from '../../shared/types'
+import type {
+  Customer,
+  CustomerListParams,
+  CustomerListResult,
+  CreateCustomerInput,
+  UpdateCustomerInput
+} from '../../shared/types'
 
 export class CustomerService {
   getAll(): ServiceResult<Customer[]> {
@@ -16,6 +22,21 @@ export class CustomerService {
     try {
       const data = models.customer!.findAllActive()
       return { success: true, data }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  }
+
+  getPaginated(params: CustomerListParams = {}): ServiceResult<CustomerListResult> {
+    try {
+      const result = models.customer!.findPaginated(params)
+      return {
+        success: true,
+        data: {
+          ...result,
+          totalPages: Math.max(1, Math.ceil(result.total / result.pageSize))
+        }
+      }
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
     }

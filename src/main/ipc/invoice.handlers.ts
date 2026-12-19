@@ -4,10 +4,12 @@ import {
   type CompleteInvoiceData,
   type VoidInvoiceData
 } from '../services/invoice.service'
-import type { CreateInvoiceInput, CreateInvoiceItemInput, InvoiceItem } from '../../shared/types'
+import type { CreateInvoiceInput, CreateInvoiceItemInput, InvoiceItem, UpdateInvoiceInput } from '../../shared/types'
 
 export const registerInvoiceHandlers = (): void => {
   ipcMain.handle('invoices:getAll', () => invoiceService.getAll())
+  ipcMain.handle('invoices:list', (_event, params) => invoiceService.getPaginated(params ?? {}))
+  ipcMain.handle('invoices:getDetails', (_event, id: number) => invoiceService.getDetails(id))
   ipcMain.handle('invoices:getById', (_event, id: number) => invoiceService.getById(id))
   ipcMain.handle('invoices:getByNumber', (_event, invoiceNumber: string) =>
     invoiceService.getByNumber(invoiceNumber)
@@ -26,6 +28,7 @@ export const registerInvoiceHandlers = (): void => {
     invoiceService.complete(data)
   )
   ipcMain.handle('invoices:void', (_event, data: VoidInvoiceData) => invoiceService.void(data))
+  ipcMain.handle('invoices:update', (_event, data: UpdateInvoiceInput) => invoiceService.update(data))
   ipcMain.handle('invoices:getShiftTotals', (_event, shiftId: number) =>
     invoiceService.getShiftTotals(shiftId)
   )

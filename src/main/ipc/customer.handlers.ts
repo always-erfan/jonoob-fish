@@ -1,9 +1,12 @@
 import { ipcMain } from 'electron'
 import { customerService } from '../services/customer.service'
-import type { CreateCustomerInput, UpdateCustomerInput } from '../../shared/types'
+import type { CreateCustomerInput, UpdateCustomerInput, CustomerListParams } from '../../shared/types'
 
 export const registerCustomerHandlers = (): void => {
   ipcMain.handle('customers:getAll', () => customerService.getAll())
+  ipcMain.handle('customers:list', (_event, params: CustomerListParams = {}) =>
+    customerService.getPaginated(params)
+  )
   ipcMain.handle('customers:getAllActive', () => customerService.getAllActive())
   ipcMain.handle('customers:getById', (_event, id: number) => customerService.getById(id))
   ipcMain.handle('customers:getByPhone', (_event, phone: string) =>
