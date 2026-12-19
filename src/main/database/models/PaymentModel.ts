@@ -179,8 +179,10 @@ export class PaymentModel extends BaseModel {
   }
 
   create(data: CreatePaymentInput): number {
+    const { check: _check, ...payment } = data
+    void _check
     return this._insert({
-      ...data,
+      ...payment,
       created_at: new Date().toISOString()
     })
   }

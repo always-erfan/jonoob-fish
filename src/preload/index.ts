@@ -23,7 +23,10 @@ import type {
   CreateInvoiceItemInput,
   InvoiceItem,
   GenerateShiftReportInput,
-  CreditSettlementInput
+  CreditSettlementInput,
+  CheckListParams,
+  CreateCheckInput,
+  UpdateCheckInput
 } from '../shared/types'
 import type { CompleteInvoiceData, VoidInvoiceData } from '../main/services/invoice.service'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
@@ -249,6 +252,18 @@ const api = {
     receivePayment: (input: CreditSettlementInput) => ipcRenderer.invoke('credit:receivePayment', input),
     getSettlementsByShift: (shiftId: number) => ipcRenderer.invoke('credit:getSettlementsByShift', shiftId),
     getDebtors: () => ipcRenderer.invoke('credit:getDebtors')
+  },
+  checks: {
+    list: (params?: CheckListParams) => ipcRenderer.invoke('checks:list', params ?? {}),
+    getSummary: () => ipcRenderer.invoke('checks:getSummary'),
+    getById: (id: number) => ipcRenderer.invoke('checks:getById', id),
+    create: (data: CreateCheckInput) => ipcRenderer.invoke('checks:create', data),
+    update: (id: number, data: UpdateCheckInput) => ipcRenderer.invoke('checks:update', id, data),
+    delete: (id: number) => ipcRenderer.invoke('checks:delete', id),
+    clear: (id: number, shiftId?: number) => ipcRenderer.invoke('checks:clear', id, shiftId),
+    markBounced: (id: number, note?: string) =>
+      ipcRenderer.invoke('checks:markBounced', id, note),
+    markPending: (id: number) => ipcRenderer.invoke('checks:markPending', id)
   }
 }
 

@@ -12,9 +12,11 @@ import type {
   CreatePaymentInput,
   UpdateInvoiceInput,
   Product,
-  BankCard
+  BankCard,
+  Check
 } from '../../shared/types'
 import { creditService } from './credit.service'
+import { validateCheckFields } from './check.validation'
 
 export interface CompleteInvoiceData {
   invoice_id: number
@@ -77,11 +79,18 @@ export class InvoiceService {
       const items = models.invoiceItem!.findByInvoice(id)
       const bankCards = models.bankCard!.findAll()
       const bankCardNames = new Map(bankCards.map((card) => [card.id!, card.bank_name]))
+      const checksByPayment = new Map(
+        models
+          .check!.findByInvoice(id)
+          .filter((check) => check.payment_id !== null && check.payment_id !== undefined)
+          .map((check) => [check.payment_id!, check])
+      )
       const payments = models.payment!.findByInvoice(id).map((payment) => ({
         ...payment,
         bank_card_name: payment.bank_card_id
           ? bankCardNames.get(payment.bank_card_id) ?? null
-          : null
+          : null,
+        check: payment.id ? checksByPayment.get(payment.id) ?? null : null
       }))
 
       return {
@@ -212,6 +221,12 @@ export class InvoiceService {
 
       const oldItems = models.invoiceItem!.findByInvoice(existing.id!)
       const oldPayments = models.payment!.findByInvoice(existing.id!)
+      const oldChecks = models.check!.findByInvoice(existing.id!)
+      const oldChecksByPaymentId = new Map(
+        oldChecks
+          .filter((check) => check.payment_id !== null && check.payment_id !== undefined)
+          .map((check) => [check.payment_id!, check])
+      )
       const isCreditPayment = (payment: { method?: string; is_credit?: number }): boolean =>
         payment.method === 'credit' || payment.is_credit === 1
 
@@ -225,16 +240,28 @@ export class InvoiceService {
 
       const paymentInputs =
         data.payments ??
-        oldPayments.map((payment) => ({
-          id: payment.id,
-          amount: payment.amount,
-          method: payment.method,
-          bank_card_id: payment.bank_card_id ?? null,
-          trace_number: payment.trace_number ?? null,
-          card_number_masked: payment.card_number_masked ?? null,
-          is_credit: payment.is_credit,
-          notes: payment.notes ?? null
-        }))
+        oldPayments.map((payment) => {
+          const oldCheck = payment.id ? oldChecksByPaymentId.get(payment.id) : undefined
+          return {
+            id: payment.id,
+            amount: payment.amount,
+            method: payment.method,
+            bank_card_id: payment.bank_card_id ?? null,
+            trace_number: payment.trace_number ?? null,
+            card_number_masked: payment.card_number_masked ?? null,
+            is_credit: payment.is_credit,
+            notes: payment.notes ?? null,
+            check: oldCheck
+              ? {
+                  check_number: oldCheck.check_number,
+                  bank_name: oldCheck.bank_name ?? null,
+                  registered_date: oldCheck.registered_date,
+                  due_date: oldCheck.due_date,
+                  notes: oldCheck.notes ?? null
+                }
+              : undefined
+          }
+        })
 
       const preparedPayments: Array<{
         amount: number
@@ -246,7 +273,19 @@ export class InvoiceService {
         notes: string | null
       }> = []
 
-      const validMethods = new Set(['cash', 'card', 'credit', 'transfer', 'mixed'])
+      const preparedChecks: Array<{
+        paymentIndex: number
+        customer_id: number
+        check_number: string
+        bank_name: string | null
+        amount: number
+        registered_date: string
+        due_date: string
+        notes: string | null
+        oldCheck?: Check
+      }> = []
+
+      const validMethods = new Set(['cash', 'card', 'credit', 'transfer', 'mixed', 'check'])
       const bankCardCache = new Map<number, BankCard | undefined>()
       const getBankCard = (bankCardId: number) => {
         if (!bankCardCache.has(bankCardId)) {
@@ -279,6 +318,45 @@ export class InvoiceService {
           masked = `****${card.card_number.slice(-4)}`
         }
 
+        if (payment.method === 'check') {
+          const oldCheck = payment.id ? oldChecksByPaymentId.get(payment.id) : undefined
+          const checkInput =
+            payment.check ??
+            (oldCheck
+              ? {
+                  check_number: oldCheck.check_number,
+                  bank_name: oldCheck.bank_name ?? null,
+                  registered_date: oldCheck.registered_date,
+                  due_date: oldCheck.due_date,
+                  notes: oldCheck.notes ?? null
+                }
+              : undefined)
+
+          const checkError = validateCheckFields({
+            check_number: checkInput?.check_number,
+            amount,
+            registered_date: checkInput?.registered_date,
+            due_date: checkInput?.due_date
+          })
+          if (checkError) {
+            return { success: false, error: checkError }
+          }
+          if (newCustomerId === null) {
+            return { success: false, error: 'برای ثبت چک باید مشتری انتخاب شود' }
+          }
+          preparedChecks.push({
+            paymentIndex: preparedPayments.length,
+            customer_id: newCustomerId,
+            check_number: checkInput!.check_number.trim(),
+            bank_name: checkInput!.bank_name?.trim() || null,
+            amount,
+            registered_date: checkInput!.registered_date,
+            due_date: checkInput!.due_date,
+            notes: checkInput!.notes?.trim() || null,
+            oldCheck
+          })
+        }
+
         preparedPayments.push({
           amount,
           method: payment.method,
@@ -288,6 +366,27 @@ export class InvoiceService {
           is_credit: credit ? 1 : 0,
           notes: payment.notes ?? null
         })
+      }
+
+      for (const oldCheck of oldChecks.filter((check) => check.status === 'cleared')) {
+        const prepared = preparedChecks.find((item) => item.oldCheck?.id === oldCheck.id)
+        const normalizedBank = oldCheck.bank_name?.trim() || null
+        const normalizedNotes = oldCheck.notes?.trim() || null
+        if (
+          !prepared ||
+          prepared.customer_id !== oldCheck.customer_id ||
+          prepared.amount !== oldCheck.amount ||
+          prepared.check_number !== oldCheck.check_number.trim() ||
+          prepared.bank_name !== normalizedBank ||
+          prepared.registered_date !== oldCheck.registered_date ||
+          prepared.due_date !== oldCheck.due_date ||
+          prepared.notes !== normalizedNotes
+        ) {
+          return {
+            success: false,
+            error: 'فاکتور دارای چک وصول‌شده است و اطلاعات آن قابل تغییر نیست'
+          }
+        }
       }
 
       const totalPaid = preparedPayments.reduce((sum, payment) => sum + payment.amount, 0)
@@ -310,6 +409,15 @@ export class InvoiceService {
         return {
           success: false,
           error: 'فاکتور دارای تسویه نسیه است و تغییر مشتری برای آن مجاز نیست'
+        }
+      }
+      if (
+        oldCustomerId !== newCustomerId &&
+        oldChecks.some((check) => check.status === 'cleared')
+      ) {
+        return {
+          success: false,
+          error: 'فاکتور دارای چک وصول‌شده است و تغییر مشتری برای آن مجاز نیست'
         }
       }
       if (newCredit + 0.001 < oldAllocated) {
@@ -379,12 +487,34 @@ export class InvoiceService {
         }
 
         models.payment!.deleteByInvoice(existing.id!)
+        models.check!.deleteByInvoice(existing.id!)
+        const createdPaymentIds: number[] = []
         for (const payment of preparedPayments) {
-          models.payment!.create({
-            ...payment,
+          createdPaymentIds.push(
+            models.payment!.create({
+              ...payment,
+              invoice_id: existing.id!,
+              customer_id: newCustomerId,
+              payment_purpose: 'new_invoice'
+            })
+          )
+        }
+        for (const preparedCheck of preparedChecks) {
+          const oldCheck = preparedCheck.oldCheck
+          const preserveCleared = oldCheck?.status === 'cleared'
+          models.check!.create({
+            customer_id: preparedCheck.customer_id,
             invoice_id: existing.id!,
-            customer_id: newCustomerId,
-            payment_purpose: 'new_invoice'
+            payment_id: createdPaymentIds[preparedCheck.paymentIndex],
+            check_number: preparedCheck.check_number,
+            bank_name: preparedCheck.bank_name,
+            amount: preparedCheck.amount,
+            registered_date: preparedCheck.registered_date,
+            due_date: preparedCheck.due_date,
+            notes: preparedCheck.notes,
+            status: oldCheck && oldCheck.status !== 'pending' ? oldCheck.status : 'pending',
+            cleared_at: preserveCleared ? oldCheck?.cleared_at ?? null : null,
+            cleared_shift_id: preserveCleared ? oldCheck?.cleared_shift_id ?? null : null
           })
         }
 
@@ -634,6 +764,25 @@ export class InvoiceService {
         }
       }
 
+      const checkPayments = data.payments.filter((payment) => payment.method === 'check')
+      for (const payment of checkPayments) {
+        const checkError = validateCheckFields({
+          check_number: payment.check?.check_number,
+          amount: payment.amount,
+          registered_date: payment.check?.registered_date,
+          due_date: payment.check?.due_date
+        })
+        if (checkError) {
+          return { success: false, error: checkError }
+        }
+      }
+      if (checkPayments.length > 0 && !invoice.customer_id) {
+        return {
+          success: false,
+          error: 'برای ثبت فروش چکی باید مشتری انتخاب شود'
+        }
+      }
+
       // Complete the invoice with totals
       models.invoice!.complete(data.invoice_id, data.totals)
 
@@ -658,14 +807,28 @@ export class InvoiceService {
         })
       }
 
-      // Record payments
+      // Record payments and check records
       for (const payment of data.payments) {
-        models.payment!.create({
+        const paymentId = models.payment!.create({
           ...payment,
           invoice_id: data.invoice_id,
           customer_id: invoice.customer_id ?? null,
           payment_purpose: 'new_invoice'
         })
+
+        if (payment.method === 'check' && payment.check && invoice.customer_id) {
+          models.check!.create({
+            customer_id: invoice.customer_id,
+            invoice_id: data.invoice_id,
+            payment_id: paymentId,
+            check_number: payment.check.check_number.trim(),
+            bank_name: payment.check.bank_name?.trim() || null,
+            amount: payment.amount,
+            registered_date: payment.check.registered_date,
+            due_date: payment.check.due_date,
+            notes: payment.check.notes?.trim() || null
+          })
+        }
       }
 
       // Update customer credit and record in ledger
@@ -706,6 +869,13 @@ export class InvoiceService {
       }
 
       const items = models.invoiceItem!.findByInvoice(data.invoice_id)
+      const invoiceChecks = models.check!.findByInvoice(data.invoice_id)
+      if (invoiceChecks.some((check) => check.status === 'cleared')) {
+        return {
+          success: false,
+          error: 'فاکتور دارای چک وصول‌شده است و قابل ابطال نیست'
+        }
+      }
 
       // Restore stock for each item
       for (const item of items) {
@@ -726,6 +896,9 @@ export class InvoiceService {
       if (creditPayment && invoice.customer_id) {
         models.customer!.updateCredit(invoice.customer_id, -creditPayment.amount)
       }
+
+      // Remove pending/bounced checks linked to this invoice
+      models.check!.deleteByInvoice(data.invoice_id)
 
       // Void the invoice
       models.invoice!.void(data.invoice_id, data.reason)

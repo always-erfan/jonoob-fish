@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import type { ShiftReport, Shift, GenerateShiftReportInput } from 'src/shared/types'
 import { PrintReport } from './PrintReport'
+import { formatJalali } from '@/libs/jalali'
 
 
 const parseNumericInput = (value: string): number | null => {
@@ -158,6 +159,7 @@ export default function ReportsPage() {
             credit: 'نسیه',
             transfer: 'انتقال وجه',
             mixed: 'ترکیبی',
+            check: 'چک',
         }
         return map[method] || method
     }
@@ -287,6 +289,12 @@ export default function ReportsPage() {
                                                 <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.mixed_payments)}</span>
                                             </div>
                                         )}
+                                        {report.scale_breakdown.deductions.check_payments > 0 && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-muted-foreground">چک‌های فروش و وصول‌شده:</span>
+                                                <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.check_payments)}</span>
+                                            </div>
+                                        )}
                                         <div className="flex justify-between text-sm">
                                             <span className="text-muted-foreground">برگشتی‌ها:</span>
                                             <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.voided_invoices)}</span>
@@ -334,7 +342,7 @@ export default function ReportsPage() {
                                         <span className="font-medium text-green-600">+{formatPrice(report.scale_breakdown.additions.miscellaneous_sales)}</span>
                                     </div>
                                     <div className="flex justify-between text-sm">
-                                        <span className="text-muted-foreground">وصول مطالبات:</span>
+                                        <span className="text-muted-foreground">وصول مطالبات (نسیه و چک):</span>
                                         <span className="font-medium text-green-600">+{formatPrice(report.scale_breakdown.additions.settlements)}</span>
                                     </div>
                                     <div className="flex justify-between text-sm">
@@ -357,8 +365,21 @@ export default function ReportsPage() {
                                         <h5 className="font-semibold mb-2">جزئیات وصول مطالبات:</h5>
                                         <div className="space-y-1">
                                             {report.settlements.payments.map((payment) => (
-                                                <div key={payment.payment_id} className="flex justify-between text-sm">
-                                                    <span>{payment.customer_name} ({getPaymentMethodName(payment.method)})</span>
+                                                <div
+                                                    key={`${payment.source ?? 'credit'}-${payment.payment_id}`}
+                                                    className="flex justify-between text-sm"
+                                                >
+                                                    <span>
+                                                        {payment.customer_name} (
+                                                        {payment.source === 'check'
+                                                            ? `چک ${payment.check_number ?? ''}${
+                                                                  payment.due_date
+                                                                      ? ` - سررسید ${formatJalali(payment.due_date)}`
+                                                                      : ''
+                                                              }`
+                                                            : getPaymentMethodName(payment.method)}
+                                                        )
+                                                    </span>
                                                     <span className="font-medium">{formatPrice(payment.amount)} تومان</span>
                                                 </div>
                                             ))}

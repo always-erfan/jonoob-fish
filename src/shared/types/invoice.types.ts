@@ -1,5 +1,6 @@
 import type { InvoiceItem } from './invoice-item.types'
 import type { Payment } from './payment.types'
+import type { Check, CheckPaymentInput } from './check.types'
 
 export type InvoiceStatus = 'draft' | 'completed' | 'voided'
 export type SaleType = 'normal' | 'miscellaneous' | 'non_printed'
@@ -72,6 +73,7 @@ export type CompleteInvoiceInput = {
 }
 export interface InvoiceDetailPayment extends Payment {
   bank_card_name?: string | null
+  check?: Check | null
 }
 
 export interface InvoiceDetail {
@@ -100,6 +102,7 @@ export interface UpdateInvoicePaymentInput {
   card_number_masked?: string | null
   is_credit?: number
   notes?: string | null
+  check?: CheckPaymentInput
 }
 
 export interface UpdateInvoiceInput {

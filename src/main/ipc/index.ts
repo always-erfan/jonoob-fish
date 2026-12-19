@@ -14,6 +14,7 @@ import { registerScaleHandlers } from './scale.handlers'
 import { registerSettingHandlers } from './setting.handlers'
 import { registerBackupHandlers } from './backup.handlers'
 import { registerCreditHandlers } from './credit.handlers'
+import { registerCheckHandlers } from './check.handlers'
 
 export const registerIpcHandlers = (): void => {
   registerProductHandlers()
@@ -32,4 +33,5 @@ export const registerIpcHandlers = (): void => {
   registerSettingHandlers()
   registerBackupHandlers()
   registerCreditHandlers()
+  registerCheckHandlers()
 }

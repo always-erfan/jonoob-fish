@@ -21,6 +21,12 @@ import { useCartStore } from '@/stores/cartStore'
 import { invoiceService } from '@/services/invoice.service'
 import { shiftService } from '@/services/shift.service'
 import { CustomerSelect } from './CustomerSelect'
+import {
+    CheckFields,
+    createEmptyCheckDetails,
+    validateCheckDetails,
+    type CheckDetailsValue,
+} from '@/components/common/CheckFields'
 import { toast } from 'sonner'
 import { logger } from '@/utils/logger'
 import {
@@ -30,6 +36,7 @@ import {
     Plus,
     Trash2,
     Landmark,
+    FileText,
 } from 'lucide-react'
 import type { Customer, BankCard, PaymentMethod, CreatePaymentInput } from 'src/shared/types'
 
@@ -39,6 +46,7 @@ interface PaymentRow {
     amount: number
     bank_card_id: number | null
     trace_number: string
+    check: CheckDetailsValue
 }
 
 interface PaymentModalProps {
@@ -61,6 +69,7 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
             amount: 0,
             bank_card_id: null,
             trace_number: '',
+            check: createEmptyCheckDetails(),
         },
     ])
     const [isProcessing, setIsProcessing] = useState(false)
@@ -73,6 +82,7 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
             amount: totalAmount,
             bank_card_id: null,
             trace_number: '',
+            check: createEmptyCheckDetails(),
         }])
     }, [totalAmount])
 
@@ -101,6 +111,7 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
             amount: Math.max(0, remainingAmount),
             bank_card_id: null,
             trace_number: '',
+            check: createEmptyCheckDetails(),
         }
         setPayments([...payments, newPayment])
     }
@@ -120,6 +131,7 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
         const creditAmount = payments
             .filter(p => p.method === 'credit')
             .reduce((sum, p) => sum + p.amount, 0)
+        const checkPayments = payments.filter((p) => p.method === 'check')
 
         if (totalPaid !== totalAmount) {
             toast.error(`مبلغ پرداختی (${formatPrice(totalPaid)}) با مبلغ کل (${formatPrice(totalAmount)}) مطابقت ندارد`)
@@ -129,6 +141,19 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
         if (creditAmount > 0 && !customer) {
             toast.error('برای ثبت نسیه باید یک مشتری انتخاب کنید')
             return
+        }
+
+        if (checkPayments.length > 0 && !customer) {
+            toast.error('برای ثبت فروش چکی باید یک مشتری انتخاب کنید')
+            return
+        }
+
+        for (const payment of checkPayments) {
+            const checkError = validateCheckDetails(payment.check)
+            if (checkError) {
+                toast.error(checkError)
+                return
+            }
         }
 
         setIsProcessing(true)
@@ -178,6 +203,16 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                 is_credit: p.method === 'credit' ? 1 : 0,
                 customer_id: customer?.id ?? null,
                 payment_purpose: 'new_invoice',
+                check:
+                    p.method === 'check'
+                        ? {
+                              check_number: p.check.check_number.trim(),
+                              bank_name: p.check.bank_name.trim() || null,
+                              registered_date: p.check.registered_date,
+                              due_date: p.check.due_date,
+                              notes: p.check.notes.trim() || null,
+                          }
+                        : undefined,
             }))
 
             const completeSuccess = await invoiceService.complete({
@@ -196,6 +231,9 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                 if (creditAmount > 0) {
                     toast.info(`مبلغ ${formatPrice(creditAmount)} تومان به بدهی ${customer?.name} اضافه شد`)
                 }
+                if (checkPayments.length > 0) {
+                    toast.info(`چک‌ها برای ${customer?.name} در لیست چک‌ها ثبت شد`)
+                }
                 onComplete()
             }
         } catch (error) {
@@ -209,7 +247,7 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
     return (
         <>
             <Dialog open={isOpen} onOpenChange={onClose}>
-                <DialogContent className="max-w-lg">
+                <DialogContent className="max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>ثبت پرداخت</DialogTitle>
                         <DialogDescription>
@@ -257,91 +295,109 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                         <div className="space-y-3">
                             <Label>روش‌های پرداخت</Label>
                             {payments.map((payment) => (
-                                <div key={payment.id} className="flex items-end gap-2 p-3 border rounded-lg">
-                                    <div className="flex-1 space-y-2">
-                                        <Label className="text-xs">روش</Label>
-                                        <Select
-                                            value={payment.method}
-                                            onValueChange={(value) =>
-                                                handleUpdatePayment(payment.id, 'method', value as PaymentMethod)
-                                            }
-                                        >
-                                            <SelectTrigger className="h-9">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="cash">
-                                                    <div className="flex items-center gap-2">
-                                                        <Banknote className="h-4 w-4" />
-                                                        نقدی
-                                                    </div>
-                                                </SelectItem>
-                                                <SelectItem value="card">
-                                                    <div className="flex items-center gap-2">
-                                                        <CreditCard className="h-4 w-4" />
-                                                        کارت بانکی
-                                                    </div>
-                                                </SelectItem>
-                                                <SelectItem value="credit">
-                                                    <div className="flex items-center gap-2">
-                                                        <User className="h-4 w-4" />
-                                                        نسیه
-                                                    </div>
-                                                </SelectItem>
-                                                <SelectItem value="transfer">
-                                                    <div className="flex items-center gap-2">
-                                                        <Landmark className="h-4 w-4" />
-                                                        انتقال وجه
-                                                    </div>
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                    <div className="flex-1 space-y-2">
-                                        <Label className="text-xs">مبلغ</Label>
-                                        <Input
-                                            type="number"
-                                            value={payment.amount}
-                                            onChange={(e) =>
-                                                handleUpdatePayment(payment.id, 'amount', Number(e.target.value))
-                                            }
-                                            className="h-9"
-                                        />
-                                    </div>
-
-                                    {payment.method === 'card' && (
-                                        <div className="flex-1 space-y-2">
-                                            <Label className="text-xs">کارت بانکی</Label>
+                                <div key={payment.id} className="space-y-2 rounded-lg border p-3">
+                                    <div className="flex flex-wrap items-end gap-2">
+                                        <div className="min-w-[130px] flex-1 space-y-2">
+                                            <Label className="text-xs">روش</Label>
                                             <Select
-                                                value={payment.bank_card_id?.toString() || ''}
+                                                value={payment.method}
                                                 onValueChange={(value) =>
-                                                    handleUpdatePayment(payment.id, 'bank_card_id', Number(value))
+                                                    handleUpdatePayment(payment.id, 'method', value as PaymentMethod)
                                                 }
                                             >
                                                 <SelectTrigger className="h-9">
-                                                    <SelectValue placeholder="انتخاب کارت" />
+                                                    <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {bankCards.map((card) => (
-                                                        <SelectItem key={card.id} value={card.id!.toString()}>
-                                                            {card.bank_name} - {card.card_number.slice(-4)}
-                                                        </SelectItem>
-                                                    ))}
+                                                    <SelectItem value="cash">
+                                                        <div className="flex items-center gap-2">
+                                                            <Banknote className="h-4 w-4" />
+                                                            نقدی
+                                                        </div>
+                                                    </SelectItem>
+                                                    <SelectItem value="card">
+                                                        <div className="flex items-center gap-2">
+                                                            <CreditCard className="h-4 w-4" />
+                                                            کارت بانکی
+                                                        </div>
+                                                    </SelectItem>
+                                                    <SelectItem value="check">
+                                                        <div className="flex items-center gap-2">
+                                                            <FileText className="h-4 w-4" />
+                                                            چک
+                                                        </div>
+                                                    </SelectItem>
+                                                    <SelectItem value="credit">
+                                                        <div className="flex items-center gap-2">
+                                                            <User className="h-4 w-4" />
+                                                            نسیه
+                                                        </div>
+                                                    </SelectItem>
+                                                    <SelectItem value="transfer">
+                                                        <div className="flex items-center gap-2">
+                                                            <Landmark className="h-4 w-4" />
+                                                            انتقال وجه
+                                                        </div>
+                                                    </SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                    )}
 
-                                    {payments.length > 1 && (
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className="h-9 w-9 text-destructive"
-                                            onClick={() => handleRemovePayment(payment.id)}
-                                        >
-                                            <Trash2 className="h-4 w-4" />
-                                        </Button>
+                                        <div className="min-w-[120px] flex-1 space-y-2">
+                                            <Label className="text-xs">مبلغ</Label>
+                                            <Input
+                                                type="number"
+                                                value={payment.amount}
+                                                onChange={(e) =>
+                                                    handleUpdatePayment(payment.id, 'amount', Number(e.target.value))
+                                                }
+                                                className="h-9"
+                                            />
+                                        </div>
+
+                                        {payment.method === 'card' && (
+                                            <div className="min-w-[140px] flex-1 space-y-2">
+                                                <Label className="text-xs">کارت بانکی</Label>
+                                                <Select
+                                                    value={payment.bank_card_id?.toString() || ''}
+                                                    onValueChange={(value) =>
+                                                        handleUpdatePayment(payment.id, 'bank_card_id', Number(value))
+                                                    }
+                                                >
+                                                    <SelectTrigger className="h-9">
+                                                        <SelectValue placeholder="انتخاب کارت" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {bankCards.map((card) => (
+                                                            <SelectItem key={card.id} value={card.id!.toString()}>
+                                                                {card.bank_name} - {card.card_number.slice(-4)}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
+                                        {payments.length > 1 && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-9 w-9 text-destructive"
+                                                onClick={() => handleRemovePayment(payment.id)}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        )}
+                                    </div>
+
+                                    {payment.method === 'check' && (
+                                        <CheckFields
+                                            value={payment.check}
+                                            onChange={(value) =>
+                                                handleUpdatePayment(payment.id, 'check', value)
+                                            }
+                                            compact
+                                        />
                                     )}
                                 </div>
                             ))}

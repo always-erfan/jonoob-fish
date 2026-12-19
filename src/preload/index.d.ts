@@ -43,7 +43,13 @@ import type {
   InvoiceListParams,
   InvoiceListResult,
   InvoiceDetail,
-  UpdateInvoiceInput
+  UpdateInvoiceInput,
+  Check,
+  CheckListParams,
+  CheckListResult,
+  CheckSummary,
+  CreateCheckInput,
+  UpdateCheckInput
 } from '../shared/types'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
 
@@ -347,6 +353,18 @@ export interface ReceivePaymentResult {
     remaining: number
   }>
 }
+export interface ChecksApi {
+  list(params?: CheckListParams): Promise<ServiceResult<CheckListResult>>
+  getSummary(): Promise<ServiceResult<CheckSummary>>
+  getById(id: number): Promise<ServiceResult<Check>>
+  create(data: CreateCheckInput): Promise<ServiceResult<{ id: number }>>
+  update(id: number, data: UpdateCheckInput): Promise<ServiceResult<Check>>
+  delete(id: number): Promise<ServiceResult>
+  clear(id: number, shiftId?: number): Promise<ServiceResult<Check>>
+  markBounced(id: number, note?: string): Promise<ServiceResult<Check>>
+  markPending(id: number): Promise<ServiceResult<Check>>
+}
+
 export interface CreditApi {
   getCreditInvoices(customerId: number): Promise<ServiceResult<CreditInvoiceInfo[]>>
   getCustomerLedger(customerId: number): Promise<ServiceResult<CustomerLedgerEntry[]>>
@@ -400,4 +418,5 @@ export interface Api {
   settings: SettingsApi
   backup: BackupApi
   credit: CreditApi
+  checks: ChecksApi
 }

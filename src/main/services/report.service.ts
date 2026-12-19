@@ -42,7 +42,10 @@ export class ReportService {
         payment.method === 'credit' || payment.is_credit === 1
 
       const creditPayments = allPayments.filter(isCreditPayment)
-      const nonCreditPayments = allPayments.filter((payment) => !isCreditPayment(payment))
+      const checkPayments = allPayments.filter((payment) => payment.method === 'check')
+      const nonCreditPayments = allPayments.filter(
+        (payment) => !isCreditPayment(payment) && payment.method !== 'check'
+      )
       const cashPayments = nonCreditPayments.filter((p) => p.method === 'cash')
       const cardPayments = nonCreditPayments.filter((p) => p.method === 'card')
       const transferPayments = nonCreditPayments.filter((p) => p.method === 'transfer')
@@ -53,19 +56,44 @@ export class ReportService {
       const creditTotal = creditPayments.reduce((sum, p) => sum + p.amount, 0)
       const transferTotal = transferPayments.reduce((sum, p) => sum + p.amount, 0)
       const mixedTotal = mixedPayments.reduce((sum, p) => sum + p.amount, 0)
+      const checkTotal = checkPayments.reduce((sum, p) => sum + p.amount, 0)
 
-      const totalReceived = cashTotal + cardTotal + transferTotal + mixedTotal
+      const totalReceived = cashTotal + cardTotal + transferTotal + mixedTotal + checkTotal
 
-      // Get settlements (credit payments received during this shift)
+      // Get settlements: credit payments received during this shift plus cleared checks
       const settlementsResult = creditService.getSettlementsByShift(input.shift_id)
       const settlements = settlementsResult.success ? settlementsResult.data : null
-      const settlementPayments = settlements?.payments ?? []
+      const creditSettlementPayments = settlements?.payments ?? []
+      const clearedChecks = models.check!.findClearedByShift(input.shift_id)
+      const clearedCheckTotal = clearedChecks.reduce((sum, check) => sum + check.amount, 0)
+
+      const checkSettlementPayments = clearedChecks.map((check) => ({
+        payment_id: check.id!,
+        source: 'check' as const,
+        check_id: check.id!,
+        check_number: check.check_number,
+        due_date: check.due_date,
+        customer_id: check.customer_id,
+        customer_name: check.customer_name ?? 'Unknown',
+        amount: check.amount,
+        method: 'check',
+        bank_card_id: null,
+        created_at: check.cleared_at ?? check.created_at ?? new Date().toISOString()
+      }))
+      const settlementPayments = [
+        ...creditSettlementPayments.map((payment) => ({
+          ...payment,
+          source: 'credit' as const
+        })),
+        ...checkSettlementPayments
+      ]
+      const totalSettlements = settlementPayments.reduce((sum, payment) => sum + payment.amount, 0)
 
       let settlementCashTotal = 0
       let settlementCardTotal = 0
       let settlementTransferTotal = 0
       let settlementOtherTotal = 0
-      for (const settlement of settlementPayments) {
+      for (const settlement of creditSettlementPayments) {
         if (settlement.method === 'cash') settlementCashTotal += settlement.amount
         else if (settlement.method === 'card') settlementCardTotal += settlement.amount
         else if (settlement.method === 'transfer') settlementTransferTotal += settlement.amount
@@ -155,19 +183,20 @@ export class ReportService {
       const cardDeductions = cardTotal + settlementCardTotal
       const transferDeductions = transferTotal + settlementTransferTotal
       const mixedDeductions = mixedTotal + settlementOtherTotal
+      const checkDeductions = checkTotal + clearedCheckTotal
 
       const deductions =
         cardDeductions +
         transferDeductions +
         mixedDeductions +
+        checkDeductions +
         voidedWeightedReturns +
         totalExpenses +
         creditTotal +
         weightedDiscounts
       const afterDeductions = totalScaleAmount - deductions
 
-      const additions =
-        miscSales + (settlements?.total_amount ?? 0) + nonPrintedSales + nonWeightedSales
+      const additions = miscSales + totalSettlements + nonPrintedSales + nonWeightedSales
       const cashFromCashier = afterDeductions + additions
 
       const actualCash = input.actual_cash ?? shift.closing_cash ?? null
@@ -202,6 +231,7 @@ export class ReportService {
           credit: { method: 'credit', total: creditTotal, count: creditPayments.length },
           transfer: { method: 'transfer', total: transferTotal, count: transferPayments.length },
           mixed: { method: 'mixed', total: mixedTotal, count: mixedPayments.length },
+          check: { method: 'check', total: checkTotal, count: checkPayments.length },
           total_received: totalReceived
         },
         bank_card_summary: bankCardSummary,
@@ -209,6 +239,10 @@ export class ReportService {
           total_credit_sales: totalCreditSales,
           total_credit_settled: settlements?.total_amount ?? 0,
           outstanding_credit: outstandingCredit
+        },
+        check_summary: {
+          total_check_sales: checkTotal,
+          total_check_settled: clearedCheckTotal
         },
         expense_summary: {
           total: totalExpenses,
@@ -235,6 +269,7 @@ export class ReportService {
             card_payments: cardDeductions,
             transfer_payments: transferDeductions,
             mixed_payments: mixedDeductions,
+            check_payments: checkDeductions,
             voided_invoices: voidedWeightedReturns,
             expenses: totalExpenses,
             credit_sales: creditTotal,
@@ -244,14 +279,18 @@ export class ReportService {
           after_deductions: afterDeductions,
           additions: {
             miscellaneous_sales: miscSales,
-            settlements: settlements?.total_amount ?? 0,
+            settlements: totalSettlements,
             non_printed_sales: nonPrintedSales,
             non_weighted_sales: nonWeightedSales
           },
           total_additions: additions,
           cash_from_cashier: cashFromCashier
         },
-        settlements: settlements ?? undefined,
+        settlements: {
+          total_amount: totalSettlements,
+          count: settlementPayments.length,
+          payments: settlementPayments
+        },
         notes: input.notes ?? null
       }
 

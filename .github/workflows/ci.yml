@@ -2,9 +2,13 @@ name: CI Pipeline
 
 on:
   push:
-    branches: ['feat/backend-core', 'main', 'dev']
+    branches: ['**']
+    tags: ['v*']
   pull_request:
     branches: ['main', 'dev']
+
+permissions:
+  contents: write
 
 jobs:
   build-and-test:
@@ -41,3 +45,92 @@ jobs:
         with:
           name: coverage-report
           path: coverage/
+
+  build-desktop:
+    needs: build-and-test
+    if: github.event_name == 'push'
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            artifact_name: desktop-windows
+            build_args: --win
+            artifact_paths: |
+              dist/*.exe
+              dist/*.exe.blockmap
+          - platform: ubuntu-latest
+            artifact_name: desktop-linux
+            build_args: --linux AppImage deb
+            artifact_paths: |
+              dist/*.AppImage
+              dist/*.deb
+          - platform: macos-latest
+            artifact_name: desktop-macos
+            build_args: --mac
+            artifact_paths: |
+              dist/*.dmg
+              dist/*.zip
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 26.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.x
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Package desktop app
+        run: npx electron-builder ${{ matrix.build_args }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_paths }}
+          if-no-files-found: error
+
+  publish-release:
+    needs: build-desktop
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download desktop artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -la release-assets
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            PRERELEASE=""
+          else
+            SAFE_BRANCH="${GITHUB_REF_NAME//\//-}"
+            TAG="build-${SAFE_BRANCH}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+            PRERELEASE="--prerelease"
+          fi
+          gh release create "$TAG" release-assets/* \
+            --target "$GITHUB_SHA" \
+            --title "Desktop build: ${TAG}" \
+            --notes "Desktop application build from ${GITHUB_SHA} on ${GITHUB_REF_NAME}." \
+            $PRERELEASE
