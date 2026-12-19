@@ -1,8 +1,43 @@
 import { toast } from 'sonner'
 import { logger } from '@/utils/logger'
-import type { Shift, OpenShiftInput, CloseShiftInput } from 'src/shared/types'
+import type {
+    Shift,
+    ShiftListParams,
+    ShiftListResult,
+    ShiftDetail,
+    OpenShiftInput,
+    CloseShiftInput
+} from 'src/shared/types'
 
 export const shiftService = {
+    async list(params: ShiftListParams = {}): Promise<ShiftListResult | null> {
+        try {
+            const result = await window.api.shifts.list(params)
+            if (!result.success || !result.data) {
+                logger.error('Failed to list shifts', result.error)
+                return null
+            }
+            return result.data
+        } catch (error) {
+            logger.error('Failed to list shifts', error)
+            return null
+        }
+    },
+
+    async getDetails(id: number): Promise<ShiftDetail | null> {
+        try {
+            const result = await window.api.shifts.getDetails(id)
+            if (!result.success || !result.data) {
+                logger.error('Failed to get shift details', result.error)
+                return null
+            }
+            return result.data
+        } catch (error) {
+            logger.error('Failed to get shift details', error)
+            return null
+        }
+    },
+
     async getOpenShift(): Promise<Shift | null> {
         try {
             const result = await window.api.shifts.getOpenShift()
