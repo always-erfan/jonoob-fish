@@ -15,6 +15,7 @@ vi.mock('electron', () => ({
 
 import { initDatabase, getDatabase, closeDatabase, seedDefaultData, models } from '../../database'
 import { reportService } from '../report.service'
+import { checkService } from '../check.service'
 
 let userId: number
 let categoryId: number
@@ -86,6 +87,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   getDatabase().exec(`
+    DELETE FROM checks;
     DELETE FROM invoice_credit_payments;
     DELETE FROM customer_transactions;
     DELETE FROM activity_logs;
@@ -491,5 +493,85 @@ describe('ReportService.calculateScaleBreakdown', () => {
     expect(report.payment_summary.credit.total).toBe(60000)
     expect(report.payment_summary.transfer.total).toBe(40000)
     expect(report.payment_summary.total_received).toBe(40000)
+  })
+
+  it('records check sales and counts cleared checks in shift settlements and additions', () => {
+    const shiftId = openShift(0)
+    const customerId = models.customer!.create({
+      name: 'مشتری چکی',
+      phone: '09122222222',
+      credit: 0,
+      active: 1
+    })
+
+    const invoice = models.invoice!.create({
+      shift_id: shiftId,
+      user_id: userId,
+      customer_id: customerId
+    })
+    models.invoiceItem!.create({
+      invoice_id: invoice.id,
+      product_id: kgProductId,
+      product_name: 'ماهی قزل‌آلا',
+      quantity: 1,
+      unit_price: 100000,
+      discount: 0,
+      total: 100000
+    })
+    models.invoice!.complete(invoice.id, {
+      subtotal: 100000,
+      discount: 0,
+      total: 100000
+    })
+    const paymentId = models.payment!.create({
+      invoice_id: invoice.id,
+      customer_id: customerId,
+      amount: 100000,
+      method: 'check',
+      is_credit: 0,
+      payment_purpose: 'new_invoice'
+    })
+    const checkId = models.check!.create({
+      customer_id: customerId,
+      invoice_id: invoice.id,
+      payment_id: paymentId,
+      check_number: 'CHK-5001',
+      bank_name: 'ملی',
+      amount: 100000,
+      registered_date: '2026-02-01',
+      due_date: '2026-02-15'
+    })
+
+    const saleReport = reportService.generateShiftReport({ shift_id: shiftId }).data!
+    expect(saleReport.payment_summary.check.total).toBe(100000)
+    expect(saleReport.check_summary.total_check_sales).toBe(100000)
+    expect(saleReport.scale_breakdown.deductions.check_payments).toBe(100000)
+    expect(saleReport.scale_breakdown.cash_from_cashier).toBe(0)
+    expect(saleReport.settlements?.count).toBe(0)
+
+    const clearingShiftId = openShift(50000)
+    const cleared = checkService.markCleared(checkId, clearingShiftId)
+    expect(cleared.success).toBe(true)
+    expect(cleared.data?.status).toBe('cleared')
+    expect(cleared.data?.cleared_shift_id).toBe(clearingShiftId)
+
+    const clearingReport = reportService.generateShiftReport({ shift_id: clearingShiftId }).data!
+    expect(clearingReport.check_summary.total_check_settled).toBe(100000)
+    expect(clearingReport.settlements).toMatchObject({
+      total_amount: 100000,
+      count: 1
+    })
+    expect(clearingReport.settlements?.payments[0]).toMatchObject({
+      source: 'check',
+      check_id: checkId,
+      check_number: 'CHK-5001',
+      customer_name: 'مشتری چکی',
+      amount: 100000,
+      method: 'check'
+    })
+    expect(clearingReport.scale_breakdown.additions.settlements).toBe(100000)
+    expect(clearingReport.scale_breakdown.deductions.check_payments).toBe(100000)
+    expect(clearingReport.scale_breakdown.cash_from_cashier).toBe(0)
+    expect(clearingReport.cash_reconciliation.expected_cash).toBe(50000)
   })
 })

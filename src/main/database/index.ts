@@ -17,7 +17,8 @@ import {
   ActivityLogModel,
   SettingModel,
   CustomerTransactionModel,
-  InvoiceCreditPaymentModel
+  InvoiceCreditPaymentModel,
+  CheckModel
 } from './models'
 
 const getDbPath = (): string => {
@@ -52,6 +53,7 @@ export const models = {
   setting: null as SettingModel | null,
   customerTransaction: null as CustomerTransactionModel | null,
   invoiceCreditPayment: null as InvoiceCreditPaymentModel | null,
+  check: null as CheckModel | null,
 }
 
 export const initDatabase = (): void => {
@@ -72,6 +74,7 @@ export const initDatabase = (): void => {
   models.setting = new SettingModel(database)
   models.customerTransaction = new CustomerTransactionModel(database)
   models.invoiceCreditPayment = new InvoiceCreditPaymentModel(database)
+  models.check = new CheckModel(database)
 
   // Create tables in order (respecting foreign keys)
   models.user.createTable()
@@ -89,6 +92,7 @@ export const initDatabase = (): void => {
   models.setting.createTable()
   models.customerTransaction.createTable()
   models.invoiceCreditPayment.createTable()
+  models.check.createTable()
 
   import('../services/setting.service').then(({ settingService }) => {
     settingService.initDefaults()

@@ -19,10 +19,21 @@ import {
     SelectValue,
 } from '@/components/ui/select'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+    CheckFields,
+    createEmptyCheckDetails,
+    validateCheckDetails,
+    type CheckDetailsValue,
+} from '@/components/common/CheckFields'
 import { creditService } from '@/services/credit.service'
 import { useShiftStore } from '@/stores/shiftStore'
-import type { CreditInvoiceInfo, PaymentMethod } from 'src/shared/types'
-import { CreditCard, Banknote, Landmark } from 'lucide-react'
+import type {
+    BankCard,
+    CreditInvoiceInfo,
+    SettlementPaymentMethod,
+} from 'src/shared/types'
+import { CreditCard, Banknote, Landmark, FileText } from 'lucide-react'
+import { toast } from 'sonner'
 
 interface SettlementModalProps {
     isOpen: boolean
@@ -32,20 +43,23 @@ interface SettlementModalProps {
     onSuccess: () => void
 }
 
+const formatPrice = (value: number) => new Intl.NumberFormat('fa-IR').format(value)
+
 export function SettlementModal({
     isOpen,
     onClose,
     customerId,
     customerName,
-    onSuccess
+    onSuccess,
 }: SettlementModalProps) {
     const { currentShift, loadCurrentShift } = useShiftStore()
     const [invoices, setInvoices] = useState<CreditInvoiceInfo[]>([])
     const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<number[]>([])
     const [amount, setAmount] = useState<number>(0)
-    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
+    const [paymentMethod, setPaymentMethod] = useState<SettlementPaymentMethod>('cash')
     const [bankCardId, setBankCardId] = useState<number | null>(null)
-    const [bankCards, setBankCards] = useState<any[]>([])
+    const [bankCards, setBankCards] = useState<BankCard[]>([])
+    const [checkDetails, setCheckDetails] = useState<CheckDetailsValue>(createEmptyCheckDetails())
     const [isProcessing, setIsProcessing] = useState(false)
 
     useEffect(() => {
@@ -61,6 +75,9 @@ export function SettlementModal({
         setInvoices(data)
         setSelectedInvoiceIds([])
         setAmount(0)
+        setPaymentMethod('cash')
+        setBankCardId(null)
+        setCheckDetails(createEmptyCheckDetails())
     }
 
     const loadBankCards = async () => {
@@ -76,15 +93,16 @@ export function SettlementModal({
 
     const totalOutstanding = invoices.reduce((sum, inv) => sum + inv.remaining, 0)
     const selectedTotal = invoices
-        .filter(inv => selectedInvoiceIds.includes(inv.invoice_id))
+        .filter((inv) => selectedInvoiceIds.includes(inv.invoice_id))
         .reduce((sum, inv) => sum + inv.remaining, 0)
+    const maxPayable = selectedInvoiceIds.length > 0 ? selectedTotal : totalOutstanding
 
     const handleSelectAll = () => {
         if (selectedInvoiceIds.length === invoices.length) {
             setSelectedInvoiceIds([])
             setAmount(0)
         } else {
-            const allIds = invoices.map(inv => inv.invoice_id)
+            const allIds = invoices.map((inv) => inv.invoice_id)
             setSelectedInvoiceIds(allIds)
             setAmount(totalOutstanding)
         }
@@ -93,40 +111,51 @@ export function SettlementModal({
     const handleSelectInvoice = (invoiceId: number) => {
         const isSelected = selectedInvoiceIds.includes(invoiceId)
         if (isSelected) {
-            setSelectedInvoiceIds(selectedInvoiceIds.filter(id => id !== invoiceId))
-            const invoice = invoices.find(inv => inv.invoice_id === invoiceId)
+            setSelectedInvoiceIds(selectedInvoiceIds.filter((id) => id !== invoiceId))
+            const invoice = invoices.find((inv) => inv.invoice_id === invoiceId)
             if (invoice) {
                 setAmount(Math.max(0, amount - invoice.remaining))
             }
         } else {
             setSelectedInvoiceIds([...selectedInvoiceIds, invoiceId])
-            const invoice = invoices.find(inv => inv.invoice_id === invoiceId)
+            const invoice = invoices.find((inv) => inv.invoice_id === invoiceId)
             if (invoice) {
                 setAmount(Math.min(totalOutstanding, amount + invoice.remaining))
             }
         }
     }
 
-
     const handleSubmit = async () => {
         if (!currentShift) {
-            alert('هیچ شیفت بازی وجود ندارد')
+            toast.error('هیچ شیفت بازی وجود ندارد')
+            return
+        }
+
+        if (invoices.length === 0) {
+            toast.error('فاکتور بدهکاری برای تسویه وجود ندارد')
             return
         }
 
         if (amount <= 0) {
-            alert('مبلغ پرداختی باید بیشتر از صفر باشد')
+            toast.error('مبلغ پرداختی باید بیشتر از صفر باشد')
             return
         }
 
-        if (amount > totalOutstanding) {
-            alert('مبلغ پرداختی نمی‌تواند بیشتر از کل بدهی باشد')
+        if (amount > maxPayable + 0.001) {
+            toast.error(
+                selectedInvoiceIds.length > 0
+                    ? 'مبلغ پرداختی نمی‌تواند بیشتر از بدهی فاکتورهای انتخاب‌شده باشد'
+                    : 'مبلغ پرداختی نمی‌تواند بیشتر از کل بدهی باشد'
+            )
             return
         }
 
-        if (paymentMethod === 'credit') {
-            alert('نمی‌توانید بدهی را با نسیه تسویه کنید')
-            return
+        if (paymentMethod === 'check') {
+            const checkError = validateCheckDetails(checkDetails)
+            if (checkError) {
+                toast.error(checkError)
+                return
+            }
         }
 
         setIsProcessing(true)
@@ -136,9 +165,20 @@ export function SettlementModal({
             amount,
             shift_id: currentShift.id!,
             user_id: currentShift.user_id,
-            method: paymentMethod as 'cash' | 'card' | 'transfer', // Type narrowing
+            method: paymentMethod,
             bank_card_id: paymentMethod === 'card' ? bankCardId ?? undefined : undefined,
-            target_invoice_ids: selectedInvoiceIds.length > 0 ? selectedInvoiceIds : undefined
+            check:
+                paymentMethod === 'check'
+                    ? {
+                          check_number: checkDetails.check_number.trim(),
+                          bank_name: checkDetails.bank_name.trim() || null,
+                          registered_date: checkDetails.registered_date,
+                          due_date: checkDetails.due_date,
+                          notes: checkDetails.notes.trim() || null,
+                      }
+                    : undefined,
+            target_invoice_ids:
+                selectedInvoiceIds.length > 0 ? selectedInvoiceIds : undefined,
         })
 
         setIsProcessing(false)
@@ -151,11 +191,11 @@ export function SettlementModal({
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>پرداخت بدهی - {customerName}</DialogTitle>
+                    <DialogTitle>تسویه نسیه - {customerName}</DialogTitle>
                     <DialogDescription>
-                        فاکتورهای مورد نظر را انتخاب و مبلغ پرداختی را مشخص کنید
+                        فاکتورهای بدهکار را انتخاب، روش پرداخت را مشخص و مبلغ را وارد کنید
                     </DialogDescription>
                 </DialogHeader>
 
@@ -168,8 +208,12 @@ export function SettlementModal({
                                 variant="ghost"
                                 size="sm"
                                 onClick={handleSelectAll}
+                                disabled={invoices.length === 0}
                             >
-                                {selectedInvoiceIds.length === invoices.length ? 'لغو انتخاب همه' : 'انتخاب همه'}
+                                {selectedInvoiceIds.length === invoices.length &&
+                                invoices.length > 0
+                                    ? 'لغو انتخاب همه'
+                                    : 'انتخاب همه'}
                             </Button>
                         </div>
                         <ScrollArea className="h-[200px] border rounded-md p-3">
@@ -186,25 +230,34 @@ export function SettlementModal({
                                         >
                                             <Checkbox
                                                 id={`invoice-${invoice.invoice_id}`}
-                                                checked={selectedInvoiceIds.includes(invoice.invoice_id)}
-                                                onCheckedChange={() => handleSelectInvoice(invoice.invoice_id)}
+                                                checked={selectedInvoiceIds.includes(
+                                                    invoice.invoice_id
+                                                )}
+                                                onCheckedChange={() =>
+                                                    handleSelectInvoice(invoice.invoice_id)
+                                                }
                                             />
                                             <label
                                                 htmlFor={`invoice-${invoice.invoice_id}`}
                                                 className="flex-1 flex items-center justify-between cursor-pointer"
                                             >
                                                 <div className="flex flex-col">
-                                                    <span className="font-mono text-sm">{invoice.invoice_number}</span>
+                                                    <span className="font-mono text-sm">
+                                                        {invoice.invoice_number}
+                                                    </span>
                                                     <span className="text-xs text-muted-foreground">
-                                                        {new Date(invoice.created_at).toLocaleDateString('fa-IR')}
+                                                        {new Date(
+                                                            invoice.created_at
+                                                        ).toLocaleDateString('fa-IR')}
                                                     </span>
                                                 </div>
                                                 <div className="text-left">
                                                     <div className="text-sm font-medium">
-                                                        {invoice.remaining.toLocaleString()} تومان
+                                                        {formatPrice(invoice.remaining)} تومان
                                                     </div>
                                                     <div className="text-xs text-muted-foreground">
-                                                        از {invoice.total.toLocaleString()}
+                                                        از {formatPrice(invoice.total)} • پرداخت‌شده:{' '}
+                                                        {formatPrice(invoice.paid)}
                                                     </div>
                                                 </div>
                                             </label>
@@ -224,11 +277,11 @@ export function SettlementModal({
                             value={amount}
                             onChange={(e) => setAmount(Number(e.target.value))}
                             min={0}
-                            max={totalOutstanding}
+                            max={maxPayable}
                         />
                         <div className="flex justify-between text-sm text-muted-foreground">
-                            <span>مبلغ انتخاب شده: {selectedTotal.toLocaleString()} تومان</span>
-                            <span>کل بدهی: {totalOutstanding.toLocaleString()} تومان</span>
+                            <span>مبلغ انتخاب شده: {formatPrice(selectedTotal)} تومان</span>
+                            <span>کل بدهی: {formatPrice(totalOutstanding)} تومان</span>
                         </div>
                     </div>
 
@@ -237,7 +290,9 @@ export function SettlementModal({
                         <Label>روش پرداخت</Label>
                         <Select
                             value={paymentMethod}
-                            onValueChange={(value) => setPaymentMethod(value as PaymentMethod)}
+                            onValueChange={(value) =>
+                                setPaymentMethod(value as SettlementPaymentMethod)
+                            }
                         >
                             <SelectTrigger>
                                 <SelectValue />
@@ -259,6 +314,12 @@ export function SettlementModal({
                                     <div className="flex items-center gap-2">
                                         <Landmark className="h-4 w-4" />
                                         انتقال وجه
+                                    </div>
+                                </SelectItem>
+                                <SelectItem value="check">
+                                    <div className="flex items-center gap-2">
+                                        <FileText className="h-4 w-4" />
+                                        چک
                                     </div>
                                 </SelectItem>
                             </SelectContent>
@@ -286,6 +347,22 @@ export function SettlementModal({
                             </Select>
                         </div>
                     )}
+
+                    {/* Check Details (if check payment) */}
+                    {paymentMethod === 'check' && (
+                        <div className="space-y-2">
+                            <Label>اطلاعات چک</Label>
+                            <CheckFields
+                                value={checkDetails}
+                                onChange={setCheckDetails}
+                                compact
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                چک تا زمان وصول در «لیست چک‌ها» به صورت در انتظار وصول ثبت می‌شود و
+                                پس از ثبت وصول، مبلغ آن در آورده‌های شیفت لحاظ خواهد شد.
+                            </p>
+                        </div>
+                    )}
                 </div>
 
                 <DialogFooter>
@@ -294,7 +371,7 @@ export function SettlementModal({
                     </Button>
                     <Button
                         onClick={handleSubmit}
-                        disabled={isProcessing || amount <= 0}
+                        disabled={isProcessing || amount <= 0 || invoices.length === 0}
                         className="bg-green-600 hover:bg-green-700"
                     >
                         {isProcessing ? 'در حال ثبت...' : 'ثبت پرداخت'}

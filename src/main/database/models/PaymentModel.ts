@@ -147,6 +147,7 @@ export class PaymentModel extends BaseModel {
       `
     SELECT p.* FROM payments p
     WHERE p.payment_purpose = 'credit_settlement'
+      AND p.method != 'check'
       AND p.created_at >= ?
       AND p.created_at <= ?
     ORDER BY p.created_at ASC
@@ -170,6 +171,7 @@ export class PaymentModel extends BaseModel {
     SELECT COALESCE(SUM(p.amount), 0) as total
     FROM payments p
     WHERE p.payment_purpose = 'credit_settlement'
+      AND p.method != 'check'
       AND p.created_at >= ?
       AND p.created_at <= ?
     `,
@@ -179,8 +181,10 @@ export class PaymentModel extends BaseModel {
   }
 
   create(data: CreatePaymentInput): number {
+    const { check: _check, ...payment } = data
+    void _check
     return this._insert({
-      ...data,
+      ...payment,
       created_at: new Date().toISOString()
     })
   }

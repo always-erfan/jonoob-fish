@@ -60,6 +60,7 @@ const paymentMethodLabels: Record<string, string> = {
     credit: 'نسیه',
     transfer: 'انتقال وجه',
     mixed: 'ترکیبی',
+    check: 'چک',
 }
 
 const saleTypeLabels: Record<string, string> = {
@@ -86,6 +87,7 @@ const activityActionLabels: Record<string, string> = {
     COMPLETE_INVOICE: 'ثبت فاکتور',
     VOID_INVOICE: 'ابطال فاکتور',
     EDIT_INVOICE: 'ویرایش فاکتور',
+    CLEAR_CHECK: 'وصول چک',
 }
 
 function StatCard({
@@ -375,7 +377,7 @@ export function ShiftDetailDialog({ shiftId, onClose }: ShiftDetailDialogProps) 
                                             تفکیک پرداخت‌ها
                                         </h3>
                                         <div className="space-y-2 text-sm">
-                                            {(['cash', 'card', 'credit', 'transfer', 'mixed'] as const).map((method) => {
+                                            {(['cash', 'card', 'credit', 'transfer', 'mixed', 'check'] as const).map((method) => {
                                                 const summary = report?.payment_summary[method]
                                                 return (
                                                     <div key={method} className="flex justify-between">
@@ -450,14 +452,22 @@ export function ShiftDetailDialog({ shiftId, onClose }: ShiftDetailDialogProps) 
                                     </div>
 
                                     <div className="rounded-xl border bg-card p-4">
-                                        <h3 className="mb-3 font-semibold">نسیه و وصول مطالبات</h3>
+                                        <h3 className="mb-3 font-semibold">نسیه، چک و وصول مطالبات</h3>
                                         <div className="space-y-2 text-sm">
                                             <div className="flex justify-between">
                                                 <span className="text-muted-foreground">فروش نسیه</span>
                                                 <span>{formatPrice(report?.credit_summary.total_credit_sales ?? 0)} تومان</span>
                                             </div>
                                             <div className="flex justify-between">
-                                                <span className="text-muted-foreground">وصول مطالبات</span>
+                                                <span className="text-muted-foreground">فروش چکی</span>
+                                                <span>{formatPrice(report?.check_summary.total_check_sales ?? 0)} تومان</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">چک‌های وصول‌شده</span>
+                                                <span>{formatPrice(report?.check_summary.total_check_settled ?? 0)} تومان</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">وصول مطالبات (نسیه و چک)</span>
                                                 <span>{formatPrice(report?.settlements?.total_amount ?? 0)} تومان</span>
                                             </div>
                                             <div className="flex justify-between border-t pt-2">
@@ -472,10 +482,16 @@ export function ShiftDetailDialog({ shiftId, onClose }: ShiftDetailDialogProps) 
                                                 </p>
                                                 <div className="space-y-1 text-sm">
                                                     {report.settlements.payments.map((payment) => (
-                                                        <div key={payment.payment_id} className="flex justify-between gap-2">
+                                                        <div
+                                                            key={`${payment.source ?? 'credit'}-${payment.payment_id}`}
+                                                            className="flex justify-between gap-2"
+                                                        >
                                                             <span>
                                                                 {payment.customer_name} (
-                                                                {paymentMethodLabels[payment.method] ?? payment.method})
+                                                                {payment.source === 'check'
+                                                                    ? `چک ${payment.check_number ?? ''}`
+                                                                    : paymentMethodLabels[payment.method] ?? payment.method}
+                                                                )
                                                             </span>
                                                             <span>{formatPrice(payment.amount)} تومان</span>
                                                         </div>

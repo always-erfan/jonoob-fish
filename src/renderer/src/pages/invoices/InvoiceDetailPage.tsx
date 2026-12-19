@@ -31,6 +31,13 @@ import { invoiceService } from '@/services/invoice.service'
 import { customerService } from '@/services/customer.service'
 import { productService } from '@/services/product.service'
 import { bankCardService } from '@/services/bankCard.service'
+import {
+    CheckFields,
+    createEmptyCheckDetails,
+    validateCheckDetails,
+    type CheckDetailsValue,
+} from '@/components/common/CheckFields'
+import { formatJalali } from '@/libs/jalali'
 import { logger } from '@/utils/logger'
 import { toast } from 'sonner'
 import {
@@ -40,6 +47,7 @@ import {
     Clock,
     CreditCard,
     Edit,
+    FileText,
     Package,
     Phone,
     Plus,
@@ -92,6 +100,7 @@ const paymentMethodLabels: Record<string, string> = {
     credit: 'نسیه',
     transfer: 'انتقال وجه',
     mixed: 'ترکیبی',
+    check: 'چک',
 }
 
 interface EditableItem {
@@ -111,6 +120,8 @@ interface EditablePayment {
     card_number_masked: string | null
     is_credit: number
     notes: string | null
+    check: CheckDetailsValue
+    check_status?: 'pending' | 'cleared' | 'bounced' | null
 }
 
 function StatusBadge({ status }: { status: InvoiceStatus }) {
@@ -179,6 +190,16 @@ export function InvoiceDetailPage() {
                 card_number_masked: payment.card_number_masked ?? null,
                 is_credit: payment.is_credit ?? 0,
                 notes: payment.notes ?? null,
+                check: payment.check
+                    ? {
+                          check_number: payment.check.check_number,
+                          bank_name: payment.check.bank_name ?? '',
+                          registered_date: payment.check.registered_date,
+                          due_date: payment.check.due_date,
+                          notes: payment.check.notes ?? '',
+                      }
+                    : createEmptyCheckDetails(),
+                check_status: payment.check?.status ?? null,
             }))
         )
     }, [])
@@ -310,6 +331,8 @@ export function InvoiceDetailPage() {
                 card_number_masked: null,
                 is_credit: 0,
                 notes: null,
+                check: createEmptyCheckDetails(),
+                check_status: null,
             },
         ])
     }
@@ -326,6 +349,12 @@ export function InvoiceDetailPage() {
                       }
                     : payment
             )
+        )
+    }
+
+    const handlePaymentCheckChange = (key: string, check: CheckDetailsValue) => {
+        setEditPayments((prev) =>
+            prev.map((payment) => (payment.key === key ? { ...payment, check } : payment))
         )
     }
 
@@ -435,6 +464,18 @@ export function InvoiceDetailPage() {
                 toast.error('برای ثبت نسیه باید مشتری انتخاب شود')
                 return
             }
+            const checkPayments = editPayments.filter((payment) => payment.method === 'check')
+            if (checkPayments.length > 0 && customerId === 'none') {
+                toast.error('برای ثبت فروش چکی باید مشتری انتخاب شود')
+                return
+            }
+            for (const payment of checkPayments) {
+                const checkError = validateCheckDetails(payment.check)
+                if (checkError) {
+                    toast.error(checkError)
+                    return
+                }
+            }
         }
 
         const payload: UpdateInvoiceInput = {
@@ -463,6 +504,16 @@ export function InvoiceDetailPage() {
                 card_number_masked: payment.card_number_masked,
                 is_credit: payment.method === 'credit' ? 1 : 0,
                 notes: payment.notes,
+                check:
+                    payment.method === 'check'
+                        ? {
+                              check_number: payment.check.check_number.trim(),
+                              bank_name: payment.check.bank_name.trim() || null,
+                              registered_date: payment.check.registered_date,
+                              due_date: payment.check.due_date,
+                              notes: payment.check.notes.trim() || null,
+                          }
+                        : undefined,
             }))
         }
 
@@ -785,111 +836,137 @@ export function InvoiceDetailPage() {
                                         پرداختی ثبت نشده است
                                     </p>
                                 ) : (
-                                    editPayments.map((payment) => (
+                                    editPayments.map((payment) => {
+                                        const checkLocked = payment.check_status === 'cleared'
+                                        return (
                                         <div
                                             key={payment.key}
-                                            className="flex flex-wrap items-end gap-3 rounded-lg border p-3"
+                                            className="space-y-3 rounded-lg border p-3"
                                         >
-                                            <div className="min-w-[130px] flex-1 space-y-1">
-                                                <Label className="text-xs">روش پرداخت</Label>
-                                                <Select
-                                                    value={payment.method}
-                                                    onValueChange={(value) =>
-                                                        handlePaymentMethodChange(
-                                                            payment.key,
-                                                            value as PaymentMethod
-                                                        )
-                                                    }
-                                                >
-                                                    <SelectTrigger className="h-9">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {Object.entries(paymentMethodLabels).map(
-                                                            ([value, label]) => (
-                                                                <SelectItem key={value} value={value}>
-                                                                    {label}
-                                                                </SelectItem>
-                                                            )
-                                                        )}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            <div className="min-w-[120px] flex-1 space-y-1">
-                                                <Label className="text-xs">مبلغ (تومان)</Label>
-                                                <Input
-                                                    type="number"
-                                                    min="0"
-                                                    value={payment.amount}
-                                                    onChange={(e) =>
-                                                        handlePaymentFieldChange(
-                                                            payment.key,
-                                                            'amount',
-                                                            e.target.value
-                                                        )
-                                                    }
-                                                    className="h-9"
-                                                />
-                                            </div>
-                                            {payment.method === 'card' && (
-                                                <div className="min-w-[150px] flex-1 space-y-1">
-                                                    <Label className="text-xs">کارت بانکی</Label>
+                                            <div className="flex flex-wrap items-end gap-3">
+                                                <div className="min-w-[130px] flex-1 space-y-1">
+                                                    <Label className="text-xs">روش پرداخت</Label>
                                                     <Select
-                                                        value={
-                                                            payment.bank_card_id
-                                                                ? String(payment.bank_card_id)
-                                                                : ''
-                                                        }
+                                                        value={payment.method}
+                                                        disabled={checkLocked}
                                                         onValueChange={(value) =>
-                                                            handlePaymentFieldChange(
+                                                            handlePaymentMethodChange(
                                                                 payment.key,
-                                                                'bank_card_id',
-                                                                value
+                                                                value as PaymentMethod
                                                             )
                                                         }
                                                     >
                                                         <SelectTrigger className="h-9">
-                                                            <SelectValue placeholder="انتخاب کارت" />
+                                                            <SelectValue />
                                                         </SelectTrigger>
                                                         <SelectContent>
-                                                            {bankCards.map((card) => (
-                                                                <SelectItem
-                                                                    key={card.id}
-                                                                    value={String(card.id)}
-                                                                >
-                                                                    {card.bank_name} -{' '}
-                                                                    {card.card_number.slice(-4)}
-                                                                </SelectItem>
-                                                            ))}
+                                                            {Object.entries(paymentMethodLabels).map(
+                                                                ([value, label]) => (
+                                                                    <SelectItem key={value} value={value}>
+                                                                        {label}
+                                                                    </SelectItem>
+                                                                )
+                                                            )}
                                                         </SelectContent>
                                                     </Select>
                                                 </div>
-                                            )}
-                                            <div className="min-w-[130px] flex-1 space-y-1">
-                                                <Label className="text-xs">شماره پیگیری</Label>
-                                                <Input
-                                                    value={payment.trace_number}
-                                                    onChange={(e) =>
-                                                        handlePaymentFieldChange(
-                                                            payment.key,
-                                                            'trace_number',
-                                                            e.target.value
-                                                        )
-                                                    }
-                                                    className="h-9"
-                                                />
+                                                <div className="min-w-[120px] flex-1 space-y-1">
+                                                    <Label className="text-xs">مبلغ (تومان)</Label>
+                                                    <Input
+                                                        type="number"
+                                                        min="0"
+                                                        disabled={checkLocked}
+                                                        value={payment.amount}
+                                                        onChange={(e) =>
+                                                            handlePaymentFieldChange(
+                                                                payment.key,
+                                                                'amount',
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                        className="h-9"
+                                                    />
+                                                </div>
+                                                {payment.method === 'card' && (
+                                                    <div className="min-w-[150px] flex-1 space-y-1">
+                                                        <Label className="text-xs">کارت بانکی</Label>
+                                                        <Select
+                                                            value={
+                                                                payment.bank_card_id
+                                                                    ? String(payment.bank_card_id)
+                                                                    : ''
+                                                            }
+                                                            onValueChange={(value) =>
+                                                                handlePaymentFieldChange(
+                                                                    payment.key,
+                                                                    'bank_card_id',
+                                                                    value
+                                                                )
+                                                            }
+                                                        >
+                                                            <SelectTrigger className="h-9">
+                                                                <SelectValue placeholder="انتخاب کارت" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                {bankCards.map((card) => (
+                                                                    <SelectItem
+                                                                        key={card.id}
+                                                                        value={String(card.id)}
+                                                                    >
+                                                                        {card.bank_name} -{' '}
+                                                                        {card.card_number.slice(-4)}
+                                                                    </SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                )}
+                                                <div className="min-w-[130px] flex-1 space-y-1">
+                                                    <Label className="text-xs">شماره پیگیری</Label>
+                                                    <Input
+                                                        value={payment.trace_number}
+                                                        disabled={checkLocked}
+                                                        onChange={(e) =>
+                                                            handlePaymentFieldChange(
+                                                                payment.key,
+                                                                'trace_number',
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                        className="h-9"
+                                                    />
+                                                </div>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="text-destructive"
+                                                    title="حذف پرداخت"
+                                                    disabled={checkLocked}
+                                                    onClick={() => handleRemovePayment(payment.key)}
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
                                             </div>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="text-destructive"
-                                                title="حذف پرداخت"
-                                                onClick={() => handleRemovePayment(payment.key)}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
+
+                                            {payment.method === 'check' && (
+                                                <div className="space-y-1.5">
+                                                    {checkLocked && (
+                                                        <p className="text-xs text-amber-700">
+                                                            این چک وصول شده است و اطلاعات آن قابل تغییر نیست.
+                                                        </p>
+                                                    )}
+                                                    <CheckFields
+                                                        value={payment.check}
+                                                        onChange={(value) =>
+                                                            handlePaymentCheckChange(payment.key, value)
+                                                        }
+                                                        disabled={checkLocked}
+                                                    />
+                                                </div>
+                                            )}
                                         </div>
-                                    ))
+                                        )
+                                    })
                                 )}
                                 <div className="flex flex-col items-end gap-1 border-t pt-3 text-sm">
                                     <InfoRow
@@ -1083,13 +1160,14 @@ export function InvoiceDetailPage() {
                                             <TableHead>روش پرداخت</TableHead>
                                             <TableHead>مبلغ</TableHead>
                                             <TableHead>کارت بانکی</TableHead>
+                                            <TableHead>جزئیات چک</TableHead>
                                             <TableHead>شماره پیگیری</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {detail.payments.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={4} className="text-center py-8">
+                                                <TableCell colSpan={5} className="text-center py-8">
                                                     پرداختی برای این فاکتور ثبت نشده است
                                                 </TableCell>
                                             </TableRow>
@@ -1100,6 +1178,8 @@ export function InvoiceDetailPage() {
                                                         <div className="flex items-center gap-2">
                                                             {payment.method === 'card' ? (
                                                                 <CreditCard className="h-4 w-4" />
+                                                            ) : payment.method === 'check' ? (
+                                                                <FileText className="h-4 w-4" />
                                                             ) : (
                                                                 <Banknote className="h-4 w-4" />
                                                             )}
@@ -1114,6 +1194,33 @@ export function InvoiceDetailPage() {
                                                         {payment.bank_card_name ||
                                                             payment.card_number_masked ||
                                                             '-'}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs">
+                                                        {payment.check ? (
+                                                            <div className="space-y-0.5">
+                                                                <div className="font-mono">
+                                                                    {payment.check.check_number}
+                                                                    {payment.check.bank_name
+                                                                        ? ` • ${payment.check.bank_name}`
+                                                                        : ''}
+                                                                </div>
+                                                                <div className="text-muted-foreground">
+                                                                    ثبت:{' '}
+                                                                    {formatJalali(payment.check.registered_date)}{' '}
+                                                                    • سررسید:{' '}
+                                                                    {formatJalali(payment.check.due_date)}
+                                                                </div>
+                                                                <div>
+                                                                    {payment.check.status === 'cleared'
+                                                                        ? 'وصول‌شده'
+                                                                        : payment.check.status === 'bounced'
+                                                                          ? 'برگشتی'
+                                                                          : 'در انتظار وصول'}
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            '-'
+                                                        )}
                                                     </TableCell>
                                                     <TableCell className="font-mono text-xs">
                                                         {payment.trace_number || '-'}

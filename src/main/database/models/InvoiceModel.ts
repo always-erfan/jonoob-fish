@@ -271,7 +271,19 @@ export class InvoiceModel extends BaseModel {
     const invoice = this.findById(invoiceId)
     if (!invoice) return
 
-    const remaining = Math.max(0, invoice.total - paidCredit)
+    const creditResult = this._rawQueryOne<{ total: number }>(
+      `
+      SELECT COALESCE(SUM(amount), 0) as total
+      FROM payments
+      WHERE invoice_id = ?
+        AND (is_credit = 1 OR method = 'credit')
+      `,
+      [invoiceId]
+    )
+    const fallbackCredit = (invoice.paid_credit ?? 0) + (invoice.remaining_credit ?? 0)
+    const creditTotal =
+      creditResult && creditResult.total > 0 ? creditResult.total : fallbackCredit
+    const remaining = Math.max(0, creditTotal - paidCredit)
     this._update(invoiceId, {
       paid_credit: paidCredit,
       remaining_credit: remaining,

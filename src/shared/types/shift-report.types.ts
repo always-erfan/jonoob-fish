@@ -34,6 +34,7 @@ export interface ShiftReportScaleBreakdown {
     card_payments: number
     transfer_payments: number
     mixed_payments: number
+    check_payments: number
     voided_invoices: number
     expenses: number
     credit_sales: number
@@ -74,6 +75,7 @@ export interface ShiftReport {
     credit: ShiftReportPaymentSummary
     transfer: ShiftReportPaymentSummary
     mixed: ShiftReportPaymentSummary
+    check: ShiftReportPaymentSummary
     total_received: number
   }
 
@@ -83,6 +85,11 @@ export interface ShiftReport {
     total_credit_sales: number
     total_credit_settled: number
     outstanding_credit: number
+  }
+
+  check_summary: {
+    total_check_sales: number
+    total_check_settled: number
   }
 
   expense_summary: {
@@ -106,6 +113,10 @@ export interface ShiftReport {
     count: number
     payments: Array<{
       payment_id: number
+      source?: 'credit' | 'check'
+      check_id?: number
+      check_number?: string | null
+      due_date?: string | null
       customer_id: number
       customer_name: string
       amount: number

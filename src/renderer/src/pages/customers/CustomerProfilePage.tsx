@@ -125,6 +125,7 @@ export function CustomerProfilePage() {
             credit: 'نسیه',
             transfer: 'انتقال وجه',
             mixed: 'ترکیبی',
+            check: 'چک',
         }
         return map[method] || method
     }
@@ -432,6 +433,7 @@ export function CustomerProfilePage() {
                                                     <div className="flex items-center gap-2">
                                                         {payment.method === 'cash' && <Banknote className="h-4 w-4" />}
                                                         {payment.method === 'card' && <CreditCard className="h-4 w-4" />}
+                                                        {payment.method === 'check' && <FileText className="h-4 w-4" />}
                                                         {getPaymentMethodName(payment.method)}
                                                     </div>
                                                 </TableCell>

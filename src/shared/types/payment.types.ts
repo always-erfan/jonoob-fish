@@ -1,4 +1,6 @@
-export type PaymentMethod = 'cash' | 'card' | 'credit' | 'transfer' | 'mixed'
+import type { CheckPaymentInput } from './check.types'
+
+export type PaymentMethod = 'cash' | 'card' | 'credit' | 'transfer' | 'mixed' | 'check'
 export type PaymentPurpose = 'new_invoice' | 'credit_settlement'
 
 export interface Payment {
@@ -16,4 +18,6 @@ export interface Payment {
   created_at?: string
 }
 
-export type CreatePaymentInput = Omit<Payment, 'id' | 'created_at'>
+export type CreatePaymentInput = Omit<Payment, 'id' | 'created_at'> & {
+  check?: CheckPaymentInput
+}

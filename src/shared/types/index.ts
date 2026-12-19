@@ -61,6 +61,19 @@ export type {
 } from './payment.types'
 
 export type {
+  Check,
+  CheckStatus,
+  CheckSortField,
+  CheckSortOrder,
+  CheckPaymentInput,
+  CreateCheckInput,
+  UpdateCheckInput,
+  CheckListParams,
+  CheckListResult,
+  CheckSummary
+} from './check.types'
+
+export type {
   InventoryMovement,
   MovementType,
   CreateInventoryMovementInput
@@ -87,5 +100,6 @@ export type {
   InvoiceCreditPayment,
   CreditInvoiceInfo,
   CreditSettlementInput,
+  SettlementPaymentMethod,
   CustomerLedgerEntry
 } from './credit.types'

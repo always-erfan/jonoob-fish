@@ -16,6 +16,7 @@ import ReportsPage from './pages/reports/ReportsPage'
 import { InvoicesPage } from './pages/invoices/InvoicesPage'
 import { InvoiceDetailPage } from './pages/invoices/InvoiceDetailPage'
 import { CustomerProfilePage } from './pages/customers/CustomerProfilePage'
+import { ChecksPage } from './pages/checks/ChecksPage'
 
 function App() {
   return (
@@ -31,6 +32,7 @@ function App() {
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="customers/:id" element={<CustomerProfilePage />} />
+            <Route path="checks" element={<ChecksPage />} />
             <Route path="bank-cards" element={<BankCardsPage />} />
             <Route path="shifts" element={<ShiftsPage />} />
             <Route path="expenses" element={<ExpensesPage />} />

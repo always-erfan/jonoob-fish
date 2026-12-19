@@ -49,6 +49,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   getDatabase().exec(`
+    DELETE FROM checks;
     DELETE FROM invoice_credit_payments;
     DELETE FROM customer_transactions;
     DELETE FROM activity_logs;

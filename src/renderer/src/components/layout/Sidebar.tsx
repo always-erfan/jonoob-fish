@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/libs/utils'
-import { LayoutDashboard, ShoppingCart, Package, FolderTree, Users, CreditCard, Clock, Receipt, Database, FileText, Settings } from 'lucide-react'
+import { LayoutDashboard, ShoppingCart, Package, FolderTree, Users, CreditCard, Clock, Receipt, Database, FileText, Settings, FileCheck2 } from 'lucide-react'
 import logo from '@/assets/images/jonoob-fish.png'
 
 const menuItems = [
@@ -10,6 +10,7 @@ const menuItems = [
     { path: '/products', label: 'محصولات', icon: Package },
     { path: '/categories', label: 'دسته‌بندی‌ها', icon: FolderTree },
     { path: '/customers', label: 'مشتریان', icon: Users },
+    { path: '/checks', label: 'لیست چک‌ها', icon: FileCheck2 },
     { path: '/bank-cards', label: 'کارت‌های بانکی', icon: CreditCard },
     { path: '/shifts', label: 'مدیریت شیفت', icon: Clock },
     { path: '/expenses', label: 'هزینه‌ها', icon: Receipt },

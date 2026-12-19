@@ -64,6 +64,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   getDatabase().exec(`
+    DELETE FROM checks;
     DELETE FROM invoice_credit_payments;
     DELETE FROM customer_transactions;
     DELETE FROM activity_logs;
@@ -110,9 +111,16 @@ function createCompletedInvoice(options: {
   }>
   payments: Array<{
     amount: number
-    method: 'cash' | 'card' | 'credit' | 'transfer' | 'mixed'
+    method: 'cash' | 'card' | 'credit' | 'transfer' | 'mixed' | 'check'
     bankCardId?: number
     isCredit?: number
+    check?: {
+      check_number: string
+      bank_name?: string | null
+      registered_date: string
+      due_date: string
+      notes?: string | null
+    }
   }>
   saleType?: 'normal' | 'miscellaneous' | 'non_printed'
   createdAt?: string
@@ -149,7 +157,8 @@ function createCompletedInvoice(options: {
       method: payment.method,
       bank_card_id: payment.bankCardId ?? null,
       is_credit: payment.isCredit ?? 0,
-      payment_purpose: 'new_invoice'
+      payment_purpose: 'new_invoice',
+      check: payment.check
     }))
   })
   expect(completed.success).toBe(true)
@@ -637,6 +646,125 @@ describe('InvoiceService update', () => {
       payments: [{ amount: 20000, method: 'cash' }]
     })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('InvoiceService check payments', () => {
+  it('creates a check record for check payments and returns it in invoice details', () => {
+    const customerId = createCustomer('مشتری چکی', '09120000020')
+    const created = createCompletedInvoice({
+      customerId,
+      items: [
+        {
+          productId: fishProductId,
+          productName: 'ماهی قزل‌آلا',
+          quantity: 1,
+          unitPrice: 100000,
+          discount: 0
+        }
+      ],
+      payments: [
+        {
+          amount: 40000,
+          method: 'cash'
+        },
+        {
+          amount: 60000,
+          method: 'check',
+          check: {
+            check_number: 'CHK-1001',
+            bank_name: 'ملی',
+            registered_date: '2026-02-01',
+            due_date: '2026-02-20',
+            notes: 'چک مشتری'
+          }
+        }
+      ]
+    })
+
+    const check = models.check!.findByInvoice(created.id)
+    expect(check).toHaveLength(1)
+    expect(check[0]).toMatchObject({
+      customer_id: customerId,
+      invoice_id: created.id,
+      check_number: 'CHK-1001',
+      bank_name: 'ملی',
+      amount: 60000,
+      registered_date: '2026-02-01',
+      due_date: '2026-02-20',
+      status: 'pending'
+    })
+    expect(check[0].payment_id).toBeTruthy()
+
+    const detail = invoiceService.getDetails(created.id).data!
+    const checkPayment = detail.payments.find((payment) => payment.method === 'check')
+    expect(checkPayment?.check).toMatchObject({
+      check_number: 'CHK-1001',
+      amount: 60000,
+      status: 'pending'
+    })
+  })
+
+  it('requires a check customer and valid check details', () => {
+    const created = models.invoice!.create({
+      shift_id: shiftId,
+      user_id: userId
+    })
+    models.invoiceItem!.create({
+      invoice_id: created.id,
+      product_id: breadProductId,
+      product_name: 'نان',
+      quantity: 1,
+      unit_price: 20000,
+      discount: 0,
+      total: 20000
+    })
+
+    const noCustomer = invoiceService.complete({
+      invoice_id: created.id,
+      totals: { subtotal: 20000, discount: 0, total: 20000 },
+      payments: [
+        {
+          invoice_id: created.id,
+          customer_id: null,
+          amount: 20000,
+          method: 'check',
+          is_credit: 0,
+          payment_purpose: 'new_invoice',
+          check: {
+            check_number: 'CHK-2001',
+            registered_date: '2026-02-01',
+            due_date: '2026-02-10'
+          }
+        }
+      ]
+    })
+    expect(noCustomer.success).toBe(false)
+    expect(noCustomer.error).toContain('مشتری')
+
+    const customerId = createCustomer('مشتری چکی دوم', '09120000021')
+    const invalidDate = invoiceService.complete({
+      invoice_id: created.id,
+      totals: { subtotal: 20000, discount: 0, total: 20000 },
+      payments: [
+        {
+          invoice_id: created.id,
+          customer_id: customerId,
+          amount: 20000,
+          method: 'check',
+          is_credit: 0,
+          payment_purpose: 'new_invoice',
+          check: {
+            check_number: 'CHK-2002',
+            registered_date: '2026-02-10',
+            due_date: '2026-02-01'
+          }
+        }
+      ]
+    })
+    expect(invalidDate.success).toBe(false)
+    expect(invalidDate.error).toContain('سررسید')
+    expect(models.check!.findByInvoice(created.id)).toHaveLength(0)
   })
 })
 

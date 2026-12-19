@@ -27,17 +27,9 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
 import { CustomerForm } from './CustomerForm'
+import { SettlementModal } from './SettlementModal'
 import { customerService } from '@/services/customer.service'
-import { toast } from 'sonner'
 import { Plus, Edit, Trash2, Search, DollarSign, User, Eye } from 'lucide-react'
 import type { Customer } from 'src/shared/types'
 import { useNavigate } from 'react-router-dom'
@@ -54,7 +46,6 @@ export function CustomersPage() {
     const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
     const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null)
-    const [settleDialogOpen, setSettleDialogOpen] = useState(false)
     const [customerToSettle, setCustomerToSettle] = useState<Customer | null>(null)
     const navigate = useNavigate()
 
@@ -116,7 +107,6 @@ export function CustomersPage() {
 
     const handleSettle = (customer: Customer) => {
         setCustomerToSettle(customer)
-        setSettleDialogOpen(true)
     }
 
     const confirmDelete = async () => {
@@ -125,21 +115,6 @@ export function CustomersPage() {
             await loadCustomers()
             setDeleteDialogOpen(false)
             setCustomerToDelete(null)
-        }
-    }
-
-    const confirmSettle = async () => {
-        if (customerToSettle && customerToSettle.credit > 0) {
-            const success = await customerService.updateCredit(
-                customerToSettle.id!,
-                -customerToSettle.credit
-            )
-            if (success) {
-                toast.success(`بدهی ${customerToSettle.name} تسویه شد`)
-                await loadCustomers()
-            }
-            setSettleDialogOpen(false)
-            setCustomerToSettle(null)
         }
     }
 
@@ -268,7 +243,7 @@ export function CustomersPage() {
                                                     variant="ghost"
                                                     size="icon"
                                                     onClick={() => handleSettle(customer)}
-                                                    title="تسویه بدهی"
+                                                    title="تسویه نسیه"
                                                 >
                                                     <DollarSign className="h-4 w-4 text-green-600" />
                                                 </Button>
@@ -364,23 +339,17 @@ export function CustomersPage() {
                 </AlertDialogContent>
             </AlertDialog>
 
-            <Dialog open={settleDialogOpen} onOpenChange={setSettleDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>تسویه بدهی</DialogTitle>
-                        <DialogDescription>
-                            آیا می‌خواهید بدهی {customerToSettle?.name} به مبلغ{' '}
-                            {formatPrice(customerToSettle?.credit || 0)} تومان را تسویه کنید؟
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setSettleDialogOpen(false)}>
-                            انصراف
-                        </Button>
-                        <Button onClick={confirmSettle}>تسویه بدهی</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            {customerToSettle && (
+                <SettlementModal
+                    isOpen
+                    onClose={() => setCustomerToSettle(null)}
+                    customerId={customerToSettle.id!}
+                    customerName={customerToSettle.name}
+                    onSuccess={() => {
+                        loadCustomers()
+                    }}
+                />
+            )}
         </div>
     )
 }

@@ -1,4 +1,5 @@
 import type { ShiftReport } from 'src/shared/types'
+import { formatJalali } from '@/libs/jalali'
 
 const formatNumber = (value: number) =>
     new Intl.NumberFormat('fa-IR').format(Math.round(value))
@@ -20,6 +21,7 @@ const paymentMethodLabels: Record<string, string> = {
     credit: 'نسیه',
     transfer: 'انتقال وجه',
     mixed: 'ترکیبی',
+    check: 'چک',
 }
 
 const shiftTypeLabels: Record<string, string> = {
@@ -117,6 +119,7 @@ export function PrintReport({ report }: { report: ShiftReport }) {
         { label: 'کارت بانکی', data: report.payment_summary.card },
         { label: 'انتقال وجه', data: report.payment_summary.transfer },
         { label: 'پرداخت ترکیبی', data: report.payment_summary.mixed },
+        { label: 'چک', data: report.payment_summary.check },
         { label: 'نسیه', data: report.payment_summary.credit },
     ]
 
@@ -146,6 +149,14 @@ export function PrintReport({ report }: { report: ShiftReport }) {
         {
             label: 'فروش نسیه',
             value: money(report.credit_summary.total_credit_sales),
+        },
+        {
+            label: 'فروش چکی',
+            value: money(report.check_summary.total_check_sales),
+        },
+        {
+            label: 'چک‌های وصول‌شده در شیفت',
+            value: money(report.check_summary.total_check_settled),
         },
         {
             label: 'نسیه تسویه‌شده در شیفت',
@@ -193,6 +204,11 @@ export function PrintReport({ report }: { report: ShiftReport }) {
             tone: 'negative' as const,
         },
         {
+            label: 'کسر: چک‌ها (فروش و وصول‌شده)',
+            value: deduction(sb.deductions.check_payments),
+            tone: 'negative' as const,
+        },
+        {
             label: 'کسر: برگشتی اقلام وزن‌دار',
             value: deduction(sb.deductions.voided_invoices),
             tone: 'negative' as const,
@@ -237,7 +253,7 @@ export function PrintReport({ report }: { report: ShiftReport }) {
             tone: 'positive',
         },
         {
-            label: 'افزودن: وصول مطالبات (تسویه نسیه)',
+            label: 'افزودن: وصول مطالبات (تسویه نسیه و چک)',
             value: addition(sb.additions.settlements),
             tone: 'positive',
         },
@@ -599,7 +615,9 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                 <section className="rp-section">
                     <div className="rp-section-header">
                         <span className="rp-section-title">آورده‌ها</span>
-                        <span className="rp-section-subtitle">وصول نسیه مشتریان</span>
+                        <span className="rp-section-subtitle">
+                            وصول نسیه مشتریان و چک‌های وصول‌شده
+                        </span>
                     </div>
                     <table className="rp-table">
                         <thead>
@@ -613,18 +631,26 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                             {settlements.length === 0 ? (
                                 <tr>
                                     <td colSpan={3} className="rp-empty">
-                                        در این شیفت تسویه نسیه‌ای ثبت نشده است
+                                        در این شیفت تسویه نسیه یا چکی ثبت نشده است
                                     </td>
                                 </tr>
                             ) : (
                                 settlements.map((payment) => (
-                                    <tr key={payment.payment_id}>
+                                    <tr
+                                        key={`${payment.source ?? 'credit'}-${payment.payment_id}`}
+                                    >
                                         <td>{payment.customer_name}</td>
                                         <td>
-                                            {formatSettlementMethod(
-                                                payment.method,
-                                                payment.bank_card_id
-                                            )}
+                                            {payment.source === 'check'
+                                                ? `چک ${payment.check_number ?? ''}${
+                                                      payment.due_date
+                                                          ? ` - سررسید ${formatJalali(payment.due_date)}`
+                                                          : ''
+                                                  }`
+                                                : formatSettlementMethod(
+                                                      payment.method,
+                                                      payment.bank_card_id
+                                                  )}
                                         </td>
                                         <td className="rp-num">
                                             {formatNumber(payment.amount)}
