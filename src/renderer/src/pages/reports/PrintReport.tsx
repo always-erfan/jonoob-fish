@@ -225,18 +225,15 @@ export function PrintReport({ report }: { report: ShiftReport }) {
             tone: sb.after_deductions < 0 ? 'negative' : 'default',
         },
         {
-            label: 'افزودن: فروش متفرقه',
-            value: addition(sb.additions.miscellaneous_sales),
-            tone: 'positive',
-        },
-        {
             label: 'افزودن: فروش بدون پرینت',
             value: addition(sb.additions.non_printed_sales),
             tone: 'positive',
         },
         {
-            label: 'افزودن: فروش اقلام بدون وزن',
-            value: addition(sb.additions.non_weighted_sales),
+            label: 'افزودن: فروش اقلام بدون وزن (متفرقه)',
+            value: addition(
+                sb.additions.miscellaneous_sales + sb.additions.non_weighted_sales
+            ),
             tone: 'positive',
         },
         {
@@ -412,26 +409,6 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                 }
                 .report-print .rp-grid-2 > .rp-section {
                     margin-bottom: 0;
-                }
-                .report-print .rp-sales-extra {
-                    display: grid;
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 1px;
-                    border-top: 1px solid #111827;
-                    background: #d1d5db;
-                }
-                .report-print .rp-sales-extra-item {
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    gap: 6px;
-                    padding: 4px 8px;
-                    background: #ffffff;
-                    font-size: 9px;
-                }
-                .report-print .rp-sales-extra-value {
-                    font-weight: 800;
-                    white-space: nowrap;
                 }
                 .report-print .rp-summary-highlight td {
                     background: #f3f4f6;
@@ -616,26 +593,6 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                         </tr>
                     </tfoot>
                 </table>
-                <div className="rp-sales-extra">
-                    <div className="rp-sales-extra-item">
-                        <span>فروش متفرقه</span>
-                        <span className="rp-sales-extra-value">
-                            {money(sb.additions.miscellaneous_sales)}
-                        </span>
-                    </div>
-                    <div className="rp-sales-extra-item">
-                        <span>فروش بدون پرینت</span>
-                        <span className="rp-sales-extra-value">
-                            {money(sb.additions.non_printed_sales)}
-                        </span>
-                    </div>
-                    <div className="rp-sales-extra-item">
-                        <span>فروش اقلام بدون وزن</span>
-                        <span className="rp-sales-extra-value">
-                            {money(sb.additions.non_weighted_sales)}
-                        </span>
-                    </div>
-                </div>
             </section>
 
             <div className="rp-grid-2">
