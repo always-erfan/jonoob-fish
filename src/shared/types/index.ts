@@ -100,5 +100,6 @@ export type {
   InvoiceCreditPayment,
   CreditInvoiceInfo,
   CreditSettlementInput,
+  SettlementPaymentMethod,
   CustomerLedgerEntry
 } from './credit.types'

@@ -6,6 +6,7 @@ import type {
     CreditSettlementInput,
     Customer
 } from '../../shared/types'
+import { validateCheckFields } from './check.validation'
 
 export interface AddCreditInput {
     customer_id: number
@@ -70,24 +71,30 @@ export class CreditService {
             }
 
             if (input.amount <= 0) {
-                return { success: false, error: 'Payment amount must be greater than zero' }
+                return { success: false, error: 'مبلغ پرداختی باید بیشتر از صفر باشد' }
+            }
+
+            if (!['cash', 'card', 'transfer', 'check'].includes(input.method)) {
+                return { success: false, error: 'روش پرداخت نامعتبر است' }
+            }
+
+            if (input.method === 'check') {
+                const checkError = validateCheckFields({
+                    check_number: input.check?.check_number,
+                    amount: input.amount,
+                    registered_date: input.check?.registered_date,
+                    due_date: input.check?.due_date
+                })
+                if (checkError) {
+                    return { success: false, error: checkError }
+                }
             }
 
             // Get outstanding credit invoices
             let outstandingInvoices = models.invoiceCreditPayment!.getCreditInvoicesByCustomer(input.customer_id)
 
             if (outstandingInvoices.length === 0) {
-                return { success: false, error: 'No outstanding credit invoices for this customer' }
-            }
-
-            // Calculate total outstanding
-            const totalOutstanding = outstandingInvoices.reduce((sum, inv) => sum + inv.remaining, 0)
-
-            if (input.amount > totalOutstanding) {
-                return {
-                    success: false,
-                    error: `Payment amount (${input.amount}) exceeds total outstanding credit (${totalOutstanding})`
-                }
+                return { success: false, error: 'فاکتور بدهکاری برای این مشتری وجود ندارد' }
             }
 
             // If specific invoices are targeted, filter them
@@ -97,7 +104,17 @@ export class CreditService {
                 )
 
                 if (outstandingInvoices.length === 0) {
-                    return { success: false, error: 'No matching outstanding invoices found' }
+                    return { success: false, error: 'فاکتور بدهکار انتخاب‌شده یافت نشد' }
+                }
+            }
+
+            // Calculate total outstanding for the selected invoices
+            const totalOutstanding = outstandingInvoices.reduce((sum, inv) => sum + inv.remaining, 0)
+
+            if (input.amount > totalOutstanding + 0.001) {
+                return {
+                    success: false,
+                    error: `مبلغ پرداختی (${input.amount}) بیشتر از بدهی قابل تسویه (${totalOutstanding}) است`
                 }
             }
 
@@ -112,11 +129,27 @@ export class CreditService {
                 customer_id: input.customer_id,
                 amount: input.amount,
                 method: input.method,
-                bank_card_id: input.bank_card_id ?? null,
+                bank_card_id: input.method === 'card' ? input.bank_card_id ?? null : null,
                 is_credit: 0,
                 payment_purpose: 'credit_settlement',
-                notes: `Credit settlement payment`
+                notes: input.method === 'check'
+                    ? input.check?.notes?.trim() || 'Credit settlement payment'
+                    : 'Credit settlement payment'
             })
+
+            if (input.method === 'check' && input.check) {
+                models.check!.create({
+                    customer_id: input.customer_id,
+                    invoice_id: null,
+                    payment_id: paymentId,
+                    check_number: input.check.check_number.trim(),
+                    bank_name: input.check.bank_name?.trim() || null,
+                    amount: input.amount,
+                    registered_date: input.check.registered_date,
+                    due_date: input.check.due_date,
+                    notes: input.check.notes?.trim() || null
+                })
+            }
 
             console.log(`💰 Created settlement payment #${paymentId} for ${input.amount}`)
 
@@ -141,7 +174,9 @@ export class CreditService {
                 // Update invoice credit status
                 const currentInvoice = models.invoice!.findById(invoice.invoice_id)
                 if (currentInvoice) {
-                    const newPaidCredit = (currentInvoice.paid_credit ?? 0) + settleAmount
+                    const newPaidCredit = models.invoiceCreditPayment!.getPaidAmountForInvoice(
+                        invoice.invoice_id
+                    )
                     models.invoice!.updateCreditStatus(invoice.invoice_id, newPaidCredit)
                     console.log(`🔄 Updated invoice ${invoice.invoice_id}: paid_credit=${newPaidCredit}`)
                 }

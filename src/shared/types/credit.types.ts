@@ -1,3 +1,5 @@
+import type { CheckPaymentInput } from './check.types'
+
 export type CustomerTransactionType = 'credit_created' | 'payment_received' | 'manual_adjustment'
 
 export interface CustomerTransaction {
@@ -40,7 +42,7 @@ export interface CustomerLedgerEntry {
 }
 
 
-export type SettlementPaymentMethod = 'cash' | 'card' | 'transfer'
+export type SettlementPaymentMethod = 'cash' | 'card' | 'transfer' | 'check'
 
 export interface CreditSettlementInput {
     customer_id: number
@@ -49,5 +51,6 @@ export interface CreditSettlementInput {
     user_id: number
     method: SettlementPaymentMethod
     bank_card_id?: number
+    check?: CheckPaymentInput
     target_invoice_ids?: number[]
 }

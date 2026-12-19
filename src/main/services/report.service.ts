@@ -88,6 +88,10 @@ export class ReportService {
         ...checkSettlementPayments
       ]
       const totalSettlements = settlementPayments.reduce((sum, payment) => sum + payment.amount, 0)
+      const totalCreditSettlements = creditSettlementPayments.reduce(
+        (sum, payment) => sum + payment.amount,
+        0
+      )
 
       let settlementCashTotal = 0
       let settlementCardTotal = 0
@@ -237,7 +241,7 @@ export class ReportService {
         bank_card_summary: bankCardSummary,
         credit_summary: {
           total_credit_sales: totalCreditSales,
-          total_credit_settled: settlements?.total_amount ?? 0,
+          total_credit_settled: totalCreditSettlements,
           outstanding_credit: outstandingCredit
         },
         check_summary: {
