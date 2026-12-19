@@ -38,11 +38,15 @@ export class ReportService {
         allPayments.push(...payments)
       }
 
-      const cashPayments = allPayments.filter((p) => p.method === 'cash')
-      const cardPayments = allPayments.filter((p) => p.method === 'card')
-      const creditPayments = allPayments.filter((p) => p.method === 'credit' || p.is_credit === 1)
-      const transferPayments = allPayments.filter((p) => p.method === 'transfer')
-      const mixedPayments = allPayments.filter((p) => p.method === 'mixed')
+      const isCreditPayment = (payment: Payment): boolean =>
+        payment.method === 'credit' || payment.is_credit === 1
+
+      const creditPayments = allPayments.filter(isCreditPayment)
+      const nonCreditPayments = allPayments.filter((payment) => !isCreditPayment(payment))
+      const cashPayments = nonCreditPayments.filter((p) => p.method === 'cash')
+      const cardPayments = nonCreditPayments.filter((p) => p.method === 'card')
+      const transferPayments = nonCreditPayments.filter((p) => p.method === 'transfer')
+      const mixedPayments = nonCreditPayments.filter((p) => p.method === 'mixed')
 
       const cashTotal = cashPayments.reduce((sum, p) => sum + p.amount, 0)
       const cardTotal = cardPayments.reduce((sum, p) => sum + p.amount, 0)
@@ -52,25 +56,47 @@ export class ReportService {
 
       const totalReceived = cashTotal + cardTotal + transferTotal + mixedTotal
 
+      // Get settlements (credit payments received during this shift)
+      const settlementsResult = creditService.getSettlementsByShift(input.shift_id)
+      const settlements = settlementsResult.success ? settlementsResult.data : null
+      const settlementPayments = settlements?.payments ?? []
+
+      let settlementCashTotal = 0
+      let settlementCardTotal = 0
+      let settlementTransferTotal = 0
+      let settlementOtherTotal = 0
+      for (const settlement of settlementPayments) {
+        if (settlement.method === 'cash') settlementCashTotal += settlement.amount
+        else if (settlement.method === 'card') settlementCardTotal += settlement.amount
+        else if (settlement.method === 'transfer') settlementTransferTotal += settlement.amount
+        else settlementOtherTotal += settlement.amount
+      }
+
+      const bankCardTransactions = [
+        ...cardPayments,
+        ...settlementPayments.filter((payment) => payment.method === 'card')
+      ]
+
       const bankCardSummary: ShiftReportBankCardSummary[] = []
-      const bankCards = models.bankCard!.findAllActive()
+      const bankCards = models.bankCard!.findAll()
 
       for (const card of bankCards) {
-        const cardPayments = allPayments.filter((p) => p.bank_card_id === card.id)
-        if (cardPayments.length > 0) {
-          const cardTotal = cardPayments.reduce((sum, p) => sum + p.amount, 0)
+        const paymentsForCard = bankCardTransactions.filter(
+          (payment) => payment.bank_card_id === card.id
+        )
+        if (paymentsForCard.length > 0) {
+          const total = paymentsForCard.reduce((sum, p) => sum + p.amount, 0)
           bankCardSummary.push({
             bank_card_id: card.id!,
             bank_name: card.bank_name,
             card_number: card.card_number,
-            total: cardTotal,
-            count: cardPayments.length
+            total,
+            count: paymentsForCard.length
           })
         }
       }
 
-      const creditSales = allPayments.filter((p) => p.is_credit === 1)
-      const totalCreditSales = creditSales.reduce((sum, p) => sum + p.amount, 0)
+      const totalCreditSales = creditTotal
 
       const expenses = models.expense!.findByShift(input.shift_id)
       const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
@@ -92,26 +118,65 @@ export class ReportService {
         })
       )
 
-      // Get settlements (credit payments received during this shift)
-      const settlementsResult = creditService.getSettlementsByShift(input.shift_id)
-      const settlements = settlementsResult.success ? settlementsResult.data : null
-
       // Calculate miscellaneous and non-printed sales
       const miscSales = models.invoice!.getMiscellaneousSalesByShift(input.shift_id)
       const nonPrintedSales = models.invoice!.getNonPrintedSalesByShift(input.shift_id)
 
       const voidTotal = voidedInvoices.reduce((sum, i) => sum + i.total, 0)
 
-      // Calculate expected cash based on new logic
-      const totalScaleAmount = totalNetSales // کل مبلغ ثبت شده در ترازو
-      const deductions = cardTotal + voidTotal + totalExpenses + creditTotal + totalDiscount
+      const completedBreakdown = models.invoiceItem!.getNormalSalesBreakdownByShift(
+        input.shift_id,
+        'completed'
+      )
+      const voidedBreakdown = models.invoiceItem!.getNormalSalesBreakdownByShift(
+        input.shift_id,
+        'voided'
+      )
+
+      // Scale receipts only contain weighted products (kg/gram). Voided invoices are
+      // included in the printed scale total and then deducted as returns below.
+      const computedScaleAmount =
+        completedBreakdown.weighted_gross + voidedBreakdown.weighted_gross
+      const hasScaleOverride =
+        typeof input.total_scale_amount === 'number' &&
+        Number.isFinite(input.total_scale_amount) &&
+        input.total_scale_amount >= 0
+      const totalScaleAmount = hasScaleOverride
+        ? (input.total_scale_amount as number)
+        : computedScaleAmount
+      const isScaleAmountOverridden =
+        hasScaleOverride && totalScaleAmount !== computedScaleAmount
+
+      const weightedDiscounts =
+        completedBreakdown.weighted_discount + voidedBreakdown.weighted_discount
+      const voidedWeightedReturns = voidedBreakdown.weighted_net
+      const nonWeightedSales = completedBreakdown.non_weighted_net
+
+      const cardDeductions = cardTotal + settlementCardTotal
+      const transferDeductions = transferTotal + settlementTransferTotal
+      const mixedDeductions = mixedTotal + settlementOtherTotal
+
+      const deductions =
+        cardDeductions +
+        transferDeductions +
+        mixedDeductions +
+        voidedWeightedReturns +
+        totalExpenses +
+        creditTotal +
+        weightedDiscounts
       const afterDeductions = totalScaleAmount - deductions
 
-      const additions = miscSales + (settlements?.total_amount ?? 0) + nonPrintedSales
+      const additions =
+        miscSales + (settlements?.total_amount ?? 0) + nonPrintedSales + nonWeightedSales
       const cashFromCashier = afterDeductions + additions
 
-      const actualCash = input.actual_cash ?? null
-      const difference = actualCash !== null ? actualCash - cashFromCashier : null
+      const actualCash = input.actual_cash ?? shift.closing_cash ?? null
+      const expectedCash = shift.opening_cash + cashFromCashier
+      const difference = actualCash !== null ? actualCash - expectedCash : null
+      const outstandingCredit = completedInvoices.reduce(
+        (sum, invoice) => sum + Math.max(0, invoice.remaining_credit ?? 0),
+        0
+      )
       const salesByProductResult = this.getShiftSalesByProduct(input.shift_id)
       const salesByProduct = salesByProductResult.success ? salesByProductResult.data : []
       const report: ShiftReport = {
@@ -143,7 +208,7 @@ export class ReportService {
         credit_summary: {
           total_credit_sales: totalCreditSales,
           total_credit_settled: settlements?.total_amount ?? 0,
-          outstanding_credit: totalCreditSales - (settlements?.total_amount ?? 0)
+          outstanding_credit: outstandingCredit
         },
         expense_summary: {
           total: totalExpenses,
@@ -152,9 +217,9 @@ export class ReportService {
         },
         cash_reconciliation: {
           opening_cash: shift.opening_cash,
-          cash_received: cashTotal,
+          cash_received: cashTotal + settlementCashTotal,
           cash_expenses: totalExpenses,
-          expected_cash: cashFromCashier,
+          expected_cash: expectedCash,
           actual_cash: actualCash,
           difference: difference
         },
@@ -163,20 +228,25 @@ export class ReportService {
           count: voidedInvoices.length
         },
         scale_breakdown: {
+          computed_scale_amount: computedScaleAmount,
           total_scale_amount: totalScaleAmount,
+          is_scale_amount_overridden: isScaleAmountOverridden,
           deductions: {
-            card_payments: cardTotal,
-            voided_invoices: voidTotal,
+            card_payments: cardDeductions,
+            transfer_payments: transferDeductions,
+            mixed_payments: mixedDeductions,
+            voided_invoices: voidedWeightedReturns,
             expenses: totalExpenses,
             credit_sales: creditTotal,
-            discounts: totalDiscount
+            discounts: weightedDiscounts
           },
           total_deductions: deductions,
           after_deductions: afterDeductions,
           additions: {
             miscellaneous_sales: miscSales,
             settlements: settlements?.total_amount ?? 0,
-            non_printed_sales: nonPrintedSales
+            non_printed_sales: nonPrintedSales,
+            non_weighted_sales: nonWeightedSales
           },
           total_additions: additions,
           cash_from_cashier: cashFromCashier

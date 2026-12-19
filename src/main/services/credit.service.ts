@@ -271,6 +271,7 @@ export class CreditService {
             customer_name: string
             amount: number
             method: string
+            bank_card_id?: number | null
             created_at: string
         }>
     }> {
@@ -285,6 +286,7 @@ export class CreditService {
                     customer_name: customer?.name ?? 'Unknown',
                     amount: p.amount,
                     method: p.method,
+                    bank_card_id: p.bank_card_id ?? null,
                     created_at: p.created_at!
                 }
             })
