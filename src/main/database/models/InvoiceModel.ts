@@ -1,5 +1,12 @@
 import { BaseModel } from '../BaseModel'
-import type { Invoice, CreateInvoiceInput, CompleteInvoiceInput } from '../../../shared/types'
+import type {
+  Invoice,
+  InvoiceListItem,
+  InvoiceListParams,
+  InvoiceSortField,
+  CreateInvoiceInput,
+  CompleteInvoiceInput
+} from '../../../shared/types'
 
 export class InvoiceModel extends BaseModel {
   get tableName(): string {
@@ -128,6 +135,101 @@ export class InvoiceModel extends BaseModel {
     )
   }
 
+  findPaginated(params: InvoiceListParams = {}): {
+    items: InvoiceListItem[]
+    total: number
+    page: number
+    pageSize: number
+  } {
+    const page = Number.isFinite(params.page) ? Math.max(1, Math.floor(params.page!)) : 1
+    const rawPageSize = Number.isFinite(params.pageSize) ? Math.floor(params.pageSize!) : 10
+    const pageSize = Math.min(100, Math.max(1, rawPageSize))
+
+    const conditions: string[] = []
+    const queryParams: Array<string | number> = []
+
+    const search = params.search?.trim()
+    if (search) {
+      const term = `%${search}%`
+      conditions.push(`(
+        i.invoice_number LIKE ?
+        OR COALESCE(c.name, '') LIKE ?
+        OR COALESCE(c.phone, '') LIKE ?
+        OR COALESCE(i.notes, '') LIKE ?
+        OR EXISTS (
+          SELECT 1 FROM invoice_items ii
+          WHERE ii.invoice_id = i.id AND ii.product_name LIKE ?
+        )
+      )`)
+      queryParams.push(term, term, term, term, term)
+    }
+
+    const startDate = params.startDate?.trim()
+    if (startDate) {
+      conditions.push(`DATE(i.created_at) >= DATE(?)`)
+      queryParams.push(startDate)
+    }
+
+    const endDate = params.endDate?.trim()
+    if (endDate) {
+      conditions.push(`DATE(i.created_at) <= DATE(?)`)
+      queryParams.push(endDate)
+    }
+
+    if (params.status && params.status !== 'all') {
+      conditions.push(`i.status = ?`)
+      queryParams.push(params.status)
+    }
+
+    if (params.saleType && params.saleType !== 'all') {
+      conditions.push(`COALESCE(i.sale_type, 'normal') = ?`)
+      queryParams.push(params.saleType)
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+
+    const sortExpressions: Record<InvoiceSortField, string> = {
+      created_at: 'i.created_at',
+      invoice_number: 'i.invoice_number',
+      total: 'i.total',
+      customer_name: "COALESCE(c.name, '')",
+      status: 'i.status'
+    }
+    const sortBy: InvoiceSortField =
+      params.sortBy && params.sortBy in sortExpressions ? params.sortBy : 'created_at'
+    const direction = params.sortOrder === 'asc' ? 'ASC' : 'DESC'
+    const orderExpression = sortExpressions[sortBy]
+
+    const total =
+      this._rawQueryOne<{ count: number }>(
+        `
+        SELECT COUNT(*) as count
+        FROM invoices i
+        LEFT JOIN customers c ON i.customer_id = c.id
+        ${whereClause}
+        `,
+        queryParams
+      )?.count ?? 0
+
+    const items = this._rawQuery<InvoiceListItem>(
+      `
+      SELECT
+        i.*,
+        c.name as customer_name,
+        c.phone as customer_phone,
+        (SELECT COUNT(*) FROM invoice_items ii WHERE ii.invoice_id = i.id) as item_count
+      FROM invoices i
+      LEFT JOIN customers c ON i.customer_id = c.id
+      ${whereClause}
+      ORDER BY ${orderExpression} ${direction}, i.id ${direction}
+      LIMIT ? OFFSET ?
+      `,
+      [...queryParams, pageSize, (page - 1) * pageSize]
+    )
+
+    return { items, total, page, pageSize }
+  }
+
   getNextInvoiceNumber(): string {
     const year = new Date().getFullYear()
     const result = this._rawQueryOne<{ count: number }>(
@@ -149,7 +251,7 @@ export class InvoiceModel extends BaseModel {
       total: 0,
       paid_credit: 0,
       remaining_credit: 0,
-      sale_type: 'normal',
+      sale_type: data.sale_type ?? 'normal',
       status: 'draft',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()

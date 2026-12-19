@@ -37,7 +37,13 @@ import type {
   CreditSettlementInput,
   CustomerTransaction,
   CustomerLedgerEntry,
-  CreditInvoiceInfo
+  CreditInvoiceInfo,
+  CustomerListParams,
+  CustomerListResult,
+  InvoiceListParams,
+  InvoiceListResult,
+  InvoiceDetail,
+  UpdateInvoiceInput
 } from '../shared/types'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
 
@@ -75,6 +81,7 @@ export interface CategoriesApi {
 
 export interface CustomersApi {
   getAll(): Promise<ServiceResult<Customer[]>>
+  list(params?: CustomerListParams): Promise<ServiceResult<CustomerListResult>>
   getAllActive(): Promise<ServiceResult<Customer[]>>
   getById(id: number): Promise<ServiceResult<Customer>>
   getByPhone(phone: string): Promise<ServiceResult<Customer>>
@@ -151,6 +158,8 @@ export interface VoidInvoiceData {
 
 export interface InvoicesApi {
   getAll(): Promise<ServiceResult<Invoice[]>>
+  list(params?: InvoiceListParams): Promise<ServiceResult<InvoiceListResult>>
+  getDetails(id: number): Promise<ServiceResult<InvoiceDetail>>
   getById(id: number): Promise<ServiceResult<Invoice>>
   getByNumber(invoiceNumber: string): Promise<ServiceResult<Invoice>>
   getByShift(shiftId: number): Promise<ServiceResult<Invoice[]>>
@@ -159,6 +168,7 @@ export interface InvoicesApi {
   create(data: CreateInvoiceInput): Promise<ServiceResult<{ id: number; invoice_number: string }>>
   complete(data: CompleteInvoiceData): Promise<ServiceResult>
   void(data: VoidInvoiceData): Promise<ServiceResult>
+  update(data: UpdateInvoiceInput): Promise<ServiceResult<InvoiceDetail>>
   getShiftTotals(shiftId: number): Promise<
     ServiceResult<{
       total_invoices: number

@@ -1,12 +1,18 @@
-import { models } from '../database'
+import { getDatabase, models } from '../database'
 import type { ServiceResult } from './service-result'
 import type {
   Invoice,
+  InvoiceDetail,
+  InvoiceListParams,
+  InvoiceListResult,
   InvoiceItem,
   CreateInvoiceInput,
   CompleteInvoiceInput,
   CreateInvoiceItemInput,
-  CreatePaymentInput
+  CreatePaymentInput,
+  UpdateInvoiceInput,
+  Product,
+  BankCard
 } from '../../shared/types'
 import { creditService } from './credit.service'
 
@@ -39,6 +45,406 @@ export class InvoiceService {
         return { success: false, error: 'Invoice not found' }
       }
       return { success: true, data }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  }
+
+  getPaginated(params: InvoiceListParams = {}): ServiceResult<InvoiceListResult> {
+    try {
+      const result = models.invoice!.findPaginated(params)
+      return {
+        success: true,
+        data: {
+          ...result,
+          totalPages: Math.max(1, Math.ceil(result.total / result.pageSize))
+        }
+      }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  }
+
+  getDetails(id: number): ServiceResult<InvoiceDetail> {
+    try {
+      const invoice = models.invoice!.findById(id)
+      if (!invoice) {
+        return { success: false, error: 'Invoice not found' }
+      }
+
+      const customer = invoice.customer_id ? models.customer!.findById(invoice.customer_id) : null
+      const user = models.user!.findById(invoice.user_id)
+      const items = models.invoiceItem!.findByInvoice(id)
+      const bankCards = models.bankCard!.findAll()
+      const bankCardNames = new Map(bankCards.map((card) => [card.id!, card.bank_name]))
+      const payments = models.payment!.findByInvoice(id).map((payment) => ({
+        ...payment,
+        bank_card_name: payment.bank_card_id
+          ? bankCardNames.get(payment.bank_card_id) ?? null
+          : null
+      }))
+
+      return {
+        success: true,
+        data: {
+          invoice,
+          customer_name: customer?.name ?? null,
+          customer_phone: customer?.phone ?? null,
+          user_name: user?.full_name ?? null,
+          items,
+          payments
+        }
+      }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  }
+
+  update(data: UpdateInvoiceInput): ServiceResult<InvoiceDetail> {
+    try {
+      const existing = models.invoice!.findById(data.invoice_id)
+      if (!existing) {
+        return { success: false, error: 'Invoice not found' }
+      }
+      if (existing.status === 'voided') {
+        return { success: false, error: 'فاکتور باطل‌شده قابل ویرایش نیست' }
+      }
+      if (!Array.isArray(data.items) || data.items.length === 0) {
+        return { success: false, error: 'فاکتور باید حداقل یک قلم داشته باشد' }
+      }
+
+      const newCustomerId =
+        data.customer_id !== undefined ? data.customer_id ?? null : existing.customer_id ?? null
+      const newNotes = data.notes !== undefined ? data.notes : existing.notes ?? null
+      const saleType = data.sale_type ?? existing.sale_type ?? 'normal'
+
+      if (newCustomerId !== null && !models.customer!.findById(newCustomerId)) {
+        return { success: false, error: 'Customer not found' }
+      }
+
+      const productCache = new Map<number, Product | undefined>()
+      const getProduct = (productId: number) => {
+        if (!productCache.has(productId)) {
+          productCache.set(productId, models.product!.findById(productId))
+        }
+        return productCache.get(productId)!
+      }
+
+      const preparedItems: Array<{
+        product_id: number
+        product_name: string
+        quantity: number
+        unit_price: number
+        discount: number
+        total: number
+      }> = []
+
+      for (const item of data.items) {
+        const product = getProduct(item.product_id)
+        if (!product) {
+          return { success: false, error: `Product not found: ${item.product_id}` }
+        }
+
+        const quantity = Number(item.quantity)
+        const unitPrice = Number(item.unit_price)
+        const discount = Number(item.discount ?? 0)
+
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+          return { success: false, error: `تعداد نامعتبر برای ${product.name}` }
+        }
+        if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+          return { success: false, error: `قیمت واحد نامعتبر برای ${product.name}` }
+        }
+        if (!Number.isFinite(discount) || discount < 0) {
+          return { success: false, error: `تخفیف نامعتبر برای ${product.name}` }
+        }
+
+        const baseTotal = quantity * unitPrice
+        if (discount > baseTotal + 0.001) {
+          return { success: false, error: `تخفیف ${product.name} بیشتر از مبلغ قلم است` }
+        }
+
+        preparedItems.push({
+          product_id: product.id!,
+          product_name: product.name,
+          quantity,
+          unit_price: unitPrice,
+          discount,
+          total: Math.max(0, baseTotal - discount)
+        })
+      }
+
+      const subtotal = preparedItems.reduce(
+        (sum, item) => sum + item.quantity * item.unit_price,
+        0
+      )
+      const discountTotal = preparedItems.reduce((sum, item) => sum + item.discount, 0)
+      const total = preparedItems.reduce((sum, item) => sum + item.total, 0)
+
+      if (existing.status === 'draft') {
+        getDatabase().transaction(() => {
+          models.invoiceItem!.deleteByInvoice(existing.id!)
+          for (const item of preparedItems) {
+            models.invoiceItem!.create({ invoice_id: existing.id!, ...item })
+          }
+          models.invoice!.updateById(existing.id!, {
+            customer_id: newCustomerId,
+            notes: newNotes,
+            sale_type: saleType,
+            subtotal,
+            discount: discountTotal,
+            total,
+            paid_credit: 0,
+            remaining_credit: 0
+          })
+          models.activityLog!.create({
+            user_id: existing.user_id,
+            shift_id: existing.shift_id,
+            action: 'EDIT_INVOICE',
+            entity_type: 'invoice',
+            entity_id: existing.id!,
+            details: `Invoice ${existing.invoice_number} updated. Total: ${total}, Discount: ${discountTotal}`
+          })
+        })()
+
+        return this.getDetails(existing.id!)
+      }
+
+      const oldItems = models.invoiceItem!.findByInvoice(existing.id!)
+      const oldPayments = models.payment!.findByInvoice(existing.id!)
+      const isCreditPayment = (payment: { method?: string; is_credit?: number }): boolean =>
+        payment.method === 'credit' || payment.is_credit === 1
+
+      const oldCredit = oldPayments
+        .filter(isCreditPayment)
+        .reduce((sum, payment) => sum + payment.amount, 0)
+      const oldAllocated = models.invoiceCreditPayment!
+        .findByInvoice(existing.id!)
+        .reduce((sum, allocation) => sum + allocation.amount, 0)
+      const oldRemaining = Math.max(0, oldCredit - oldAllocated)
+
+      const paymentInputs =
+        data.payments ??
+        oldPayments.map((payment) => ({
+          id: payment.id,
+          amount: payment.amount,
+          method: payment.method,
+          bank_card_id: payment.bank_card_id ?? null,
+          trace_number: payment.trace_number ?? null,
+          card_number_masked: payment.card_number_masked ?? null,
+          is_credit: payment.is_credit,
+          notes: payment.notes ?? null
+        }))
+
+      const preparedPayments: Array<{
+        amount: number
+        method: CreatePaymentInput['method']
+        bank_card_id: number | null
+        trace_number: string | null
+        card_number_masked: string | null
+        is_credit: number
+        notes: string | null
+      }> = []
+
+      const validMethods = new Set(['cash', 'card', 'credit', 'transfer', 'mixed'])
+      const bankCardCache = new Map<number, BankCard | undefined>()
+      const getBankCard = (bankCardId: number) => {
+        if (!bankCardCache.has(bankCardId)) {
+          bankCardCache.set(bankCardId, models.bankCard!.findById(bankCardId))
+        }
+        return bankCardCache.get(bankCardId)
+      }
+
+      for (const payment of paymentInputs) {
+        if (!validMethods.has(payment.method)) {
+          return { success: false, error: 'روش پرداخت نامعتبر است' }
+        }
+        const amount = Number(payment.amount)
+        if (!Number.isFinite(amount) || amount <= 0) {
+          return { success: false, error: 'مبلغ پرداخت باید بیشتر از صفر باشد' }
+        }
+
+        const credit = isCreditPayment(payment)
+        const bankCardId = payment.bank_card_id ?? null
+        let card: BankCard | undefined
+        if (bankCardId !== null) {
+          card = getBankCard(bankCardId)
+          if (!card) {
+            return { success: false, error: 'Bank card not found' }
+          }
+        }
+
+        let masked = payment.card_number_masked ?? null
+        if (payment.method === 'card' && !masked && card) {
+          masked = `****${card.card_number.slice(-4)}`
+        }
+
+        preparedPayments.push({
+          amount,
+          method: payment.method,
+          bank_card_id: bankCardId,
+          trace_number: payment.trace_number ?? null,
+          card_number_masked: masked,
+          is_credit: credit ? 1 : 0,
+          notes: payment.notes ?? null
+        })
+      }
+
+      const totalPaid = preparedPayments.reduce((sum, payment) => sum + payment.amount, 0)
+      if (Math.abs(totalPaid - total) > 0.01) {
+        return {
+          success: false,
+          error: `مبلغ پرداختی (${totalPaid}) با مبلغ کل فاکتور (${total}) مطابقت ندارد`
+        }
+      }
+
+      const newCredit = preparedPayments
+        .filter((payment) => payment.is_credit === 1)
+        .reduce((sum, payment) => sum + payment.amount, 0)
+      if (newCredit > 0 && newCustomerId === null) {
+        return { success: false, error: 'برای ثبت نسیه باید مشتری انتخاب شود' }
+      }
+
+      const oldCustomerId = existing.customer_id ?? null
+      if (oldCustomerId !== newCustomerId && oldAllocated > 0.001) {
+        return {
+          success: false,
+          error: 'فاکتور دارای تسویه نسیه است و تغییر مشتری برای آن مجاز نیست'
+        }
+      }
+      if (newCredit + 0.001 < oldAllocated) {
+        return {
+          success: false,
+          error: 'مبلغ نسیه جدید نمی‌تواند کمتر از مبلغ تسویه‌شده باشد'
+        }
+      }
+
+      const newRemaining = Math.max(0, newCredit - oldAllocated)
+
+      const oldQuantities = new Map<number, number>()
+      for (const item of oldItems) {
+        oldQuantities.set(item.product_id, (oldQuantities.get(item.product_id) ?? 0) + item.quantity)
+      }
+      const newQuantities = new Map<number, number>()
+      for (const item of preparedItems) {
+        newQuantities.set(item.product_id, (newQuantities.get(item.product_id) ?? 0) + item.quantity)
+      }
+
+      const stockAdjustments: Array<{
+        productId: number
+        applyDelta: number
+        productName: string
+      }> = []
+
+      const productIds = new Set([...oldQuantities.keys(), ...newQuantities.keys()])
+      for (const productId of productIds) {
+        const oldQuantity = oldQuantities.get(productId) ?? 0
+        const newQuantity = newQuantities.get(productId) ?? 0
+        const difference = newQuantity - oldQuantity
+        if (Math.abs(difference) < 1e-9) continue
+
+        const product = getProduct(productId)
+        if (!product) {
+          return { success: false, error: `Product not found: ${productId}` }
+        }
+        if (difference > 0 && product.current_stock + oldQuantity < newQuantity - 1e-9) {
+          return {
+            success: false,
+            error: `موجودی کافی نیست برای ${product.name}. موجودی قابل استفاده: ${product.current_stock + oldQuantity}`
+          }
+        }
+
+        stockAdjustments.push({
+          productId,
+          applyDelta: oldQuantity - newQuantity,
+          productName: product.name
+        })
+      }
+
+      getDatabase().transaction(() => {
+        for (const adjustment of stockAdjustments) {
+          models.product!.updateStock(adjustment.productId, adjustment.applyDelta)
+          models.inventoryMovement!.create({
+            product_id: adjustment.productId,
+            type: 'adjustment',
+            quantity: adjustment.applyDelta,
+            reason: `ویرایش فاکتور ${existing.invoice_number}`,
+            user_id: existing.user_id
+          })
+        }
+
+        models.invoiceItem!.deleteByInvoice(existing.id!)
+        for (const item of preparedItems) {
+          models.invoiceItem!.create({ invoice_id: existing.id!, ...item })
+        }
+
+        models.payment!.deleteByInvoice(existing.id!)
+        for (const payment of preparedPayments) {
+          models.payment!.create({
+            ...payment,
+            invoice_id: existing.id!,
+            customer_id: newCustomerId,
+            payment_purpose: 'new_invoice'
+          })
+        }
+
+        if (oldCustomerId === newCustomerId) {
+          const creditDelta = newRemaining - oldRemaining
+          if (newCustomerId !== null && Math.abs(creditDelta) > 0.001) {
+            models.customer!.updateCredit(newCustomerId, creditDelta)
+            models.customerTransaction!.create({
+              customer_id: newCustomerId,
+              type: 'manual_adjustment',
+              amount: creditDelta,
+              reference_invoice_id: existing.id!,
+              description: `ویرایش فاکتور ${existing.invoice_number}`
+            })
+          }
+        } else {
+          if (oldCustomerId !== null && oldRemaining > 0.001) {
+            models.customer!.updateCredit(oldCustomerId, -oldRemaining)
+            models.customerTransaction!.create({
+              customer_id: oldCustomerId,
+              type: 'manual_adjustment',
+              amount: -oldRemaining,
+              reference_invoice_id: existing.id!,
+              description: `انتقال/ویرایش فاکتور ${existing.invoice_number}`
+            })
+          }
+          if (newCustomerId !== null && newRemaining > 0.001) {
+            models.customer!.updateCredit(newCustomerId, newRemaining)
+            models.customerTransaction!.create({
+              customer_id: newCustomerId,
+              type: 'manual_adjustment',
+              amount: newRemaining,
+              reference_invoice_id: existing.id!,
+              description: `ویرایش فاکتور ${existing.invoice_number}`
+            })
+          }
+        }
+
+        models.invoice!.updateById(existing.id!, {
+          customer_id: newCustomerId,
+          notes: newNotes,
+          sale_type: saleType,
+          subtotal,
+          discount: discountTotal,
+          total,
+          paid_credit: oldAllocated,
+          remaining_credit: newRemaining
+        })
+
+        models.activityLog!.create({
+          user_id: existing.user_id,
+          shift_id: existing.shift_id,
+          action: 'EDIT_INVOICE',
+          entity_type: 'invoice',
+          entity_id: existing.id!,
+          details: `Invoice ${existing.invoice_number} updated. Total: ${total}, Discount: ${discountTotal}`
+        })
+      })()
+
+      return this.getDetails(existing.id!)
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
     }

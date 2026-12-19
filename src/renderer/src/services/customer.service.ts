@@ -1,8 +1,28 @@
 import { toast } from 'sonner'
 import { logger } from '@/utils/logger'
-import type { Customer, CreateCustomerInput, UpdateCustomerInput } from 'src/shared/types'
+import type {
+    Customer,
+    CreateCustomerInput,
+    UpdateCustomerInput,
+    CustomerListParams,
+    CustomerListResult
+} from 'src/shared/types'
 
 export const customerService = {
+    async list(params: CustomerListParams = {}): Promise<CustomerListResult | null> {
+        try {
+            const result = await window.api.customers.list(params)
+            if (!result.success || !result.data) {
+                logger.error('Failed to list customers', result.error)
+                return null
+            }
+            return result.data
+        } catch (error) {
+            logger.error('Failed to list customers', error)
+            return null
+        }
+    },
+
     async getAll(): Promise<Customer[]> {
         try {
             const result = await window.api.customers.getAll()

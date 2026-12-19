@@ -311,7 +311,13 @@ export function CustomerProfilePage() {
                                         {invoices.map((invoice) => (
                                             <TableRow dir='rtl' key={invoice.id}>
                                                 <TableCell className="font-mono text-sm text-right!">
-                                                    {invoice.invoice_number}
+                                                    <Button
+                                                        variant="link"
+                                                        className="h-auto p-0 font-mono text-sm"
+                                                        onClick={() => navigate(`/invoices/${invoice.id}`)}
+                                                    >
+                                                        {invoice.invoice_number}
+                                                    </Button>
                                                 </TableCell>
                                                 <TableCell>
                                                     {formatDateTime(invoice.created_at!)}

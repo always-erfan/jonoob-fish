@@ -1,5 +1,12 @@
 import { BaseModel } from '../BaseModel'
-import type { Customer, CreateCustomerInput, UpdateCustomerInput, CustomerLedgerEntry, CustomerTransaction } from '../../../shared/types'
+import type {
+  Customer,
+  CreateCustomerInput,
+  UpdateCustomerInput,
+  CustomerListParams,
+  CustomerLedgerEntry,
+  CustomerTransaction
+} from '../../../shared/types'
 
 export class CustomerModel extends BaseModel {
   get tableName(): string {
@@ -68,6 +75,46 @@ export class CustomerModel extends BaseModel {
     `,
       [`%${query}%`, `%${query}%`]
     )
+  }
+
+  findPaginated(params: CustomerListParams = {}): {
+    items: Customer[]
+    total: number
+    page: number
+    pageSize: number
+  } {
+    const page = Number.isFinite(params.page) ? Math.max(1, Math.floor(params.page!)) : 1
+    const rawPageSize = Number.isFinite(params.pageSize) ? Math.floor(params.pageSize!) : 10
+    const pageSize = Math.min(100, Math.max(1, rawPageSize))
+
+    const conditions: string[] = ['active = 1']
+    const queryParams: string[] = []
+
+    const search = params.search?.trim()
+    if (search) {
+      const term = `%${search}%`
+      conditions.push(`(name LIKE ? OR COALESCE(phone, '') LIKE ? OR COALESCE(address, '') LIKE ?)`)
+      queryParams.push(term, term, term)
+    }
+
+    const whereClause = `WHERE ${conditions.join(' AND ')}`
+    const total =
+      this._rawQueryOne<{ count: number }>(
+        `SELECT COUNT(*) as count FROM customers ${whereClause}`,
+        queryParams
+      )?.count ?? 0
+
+    const items = this._rawQuery<Customer>(
+      `
+      SELECT * FROM customers
+      ${whereClause}
+      ORDER BY name ASC, id ASC
+      LIMIT ? OFFSET ?
+      `,
+      [...queryParams, pageSize, (page - 1) * pageSize]
+    )
+
+    return { items, total, page, pageSize }
   }
 
   findDebtors(): Customer[] {

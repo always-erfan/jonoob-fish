@@ -13,6 +13,8 @@ import { ExpensesPage } from '@/pages/expenses/ExpensesPage'
 import { BackupPage } from '@/pages/backup/BackupPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import ReportsPage from './pages/reports/ReportsPage'
+import { InvoicesPage } from './pages/invoices/InvoicesPage'
+import { InvoiceDetailPage } from './pages/invoices/InvoiceDetailPage'
 import { CustomerProfilePage } from './pages/customers/CustomerProfilePage'
 
 function App() {
@@ -23,6 +25,8 @@ function App() {
           <Route path="/" element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="pos" element={<POSPage />} />
+            <Route path="invoices" element={<InvoicesPage />} />
+            <Route path="invoices/:id" element={<InvoiceDetailPage />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="customers" element={<CustomersPage />} />
