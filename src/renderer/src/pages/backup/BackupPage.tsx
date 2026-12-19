@@ -175,7 +175,7 @@ export function BackupPage() {
                         ) : (
                             backups.map((backup) => (
                                 <TableRow key={backup.filename}>
-                                    <TableCell className="font-mono text-sm">{backup.filename}</TableCell>
+                                    <TableCell className="font-mono text-sm text-right!">{backup.filename}</TableCell>
                                     <TableCell>{formatSize(backup.size)}</TableCell>
                                     <TableCell>{formatDate(backup.created_at)}</TableCell>
                                     <TableCell>

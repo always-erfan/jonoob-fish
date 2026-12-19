@@ -118,7 +118,7 @@ export function BankCardsPage() {
                                             {card.bank_name}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="font-mono">
+                                    <TableCell className="font-mono text-right!">
                                         {card.card_number.slice(-4).padStart(card.card_number.length, '****')}
                                     </TableCell>
                                     <TableCell>{card.holder_name || '-'}</TableCell>
