@@ -79,9 +79,12 @@ export class ProductService {
 
   create(data: CreateProductInput): ServiceResult<{ id: number }> {
     try {
-      const existingBySku = models.product!.findBySku(data.sku)
-      if (existingBySku) {
-        return { success: false, error: 'SKU already exists' }
+      const sku = data.sku?.trim()
+      if (sku) {
+        const existingBySku = models.product!.findBySku(sku)
+        if (existingBySku) {
+          return { success: false, error: 'SKU already exists' }
+        }
       }
 
       if (data.barcode) {

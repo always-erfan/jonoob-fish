@@ -105,11 +105,34 @@ export class ProductModel extends BaseModel {
     `)
   }
 
+  private generateUniqueSku(): string {
+    const base = `AUTO-${Date.now().toString(36).toUpperCase()}`
+    let candidate = base
+    let counter = 1
+    while (
+      this._rawQueryOne<{ id: number }>(`SELECT id FROM products WHERE sku = ?`, [candidate])
+    ) {
+      candidate = `${base}-${counter++}`
+    }
+    return candidate
+  }
+
   create(data: CreateProductInput): number {
+    const now = new Date().toISOString()
     return this._insert({
-      ...data,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      name: data.name,
+      barcode: data.barcode?.trim() || null,
+      sku: data.sku?.trim() || this.generateUniqueSku(),
+      category_id: data.category_id,
+      unit: data.unit,
+      purchase_price: data.purchase_price ?? 0,
+      sale_price: data.sale_price,
+      current_stock: data.current_stock ?? 0,
+      min_stock: data.min_stock ?? 0,
+      description: data.description ?? null,
+      active: data.active ?? 1,
+      created_at: now,
+      updated_at: now
     })
   }
 

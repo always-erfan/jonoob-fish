@@ -30,14 +30,9 @@ interface ProductFormProps {
 
 interface ProductFormData {
     name: string
-    barcode: string
-    sku: string
     category_id: string
     unit: string
-    purchase_price: number
     sale_price: number
-    current_stock: number
-    min_stock: number
     description: string
 }
 
@@ -56,27 +51,17 @@ export function ProductForm({ product, onClose }: ProductFormProps) {
         if (product) {
             reset({
                 name: product.name,
-                barcode: product.barcode || '',
-                sku: product.sku,
                 category_id: product.category_id.toString(),
                 unit: product.unit,
-                purchase_price: product.purchase_price,
                 sale_price: product.sale_price,
-                current_stock: product.current_stock,
-                min_stock: product.min_stock,
                 description: product.description || '',
             })
         } else {
             reset({
                 name: '',
-                barcode: '',
-                sku: '',
                 category_id: '',
                 unit: 'kg',
-                purchase_price: 0,
                 sale_price: 0,
-                current_stock: 0,
-                min_stock: 0,
                 description: '',
             })
         }
@@ -85,24 +70,18 @@ export function ProductForm({ product, onClose }: ProductFormProps) {
     const onSubmit = async (data: ProductFormData) => {
         const productData = {
             name: data.name,
-            barcode: data.barcode || null,
-            sku: data.sku,
             category_id: Number(data.category_id),
-            unit: data.unit as any,
-            purchase_price: data.purchase_price,
+            unit: data.unit as Product['unit'],
             sale_price: data.sale_price,
-            current_stock: data.current_stock,
-            min_stock: data.min_stock,
             description: data.description || null,
-            active: 1,
         }
 
-        if (product) {
-            await productService.update(product.id!, productData)
-        } else {
-            await productService.create(productData)
+        const success = product
+            ? await productService.update(product.id!, productData)
+            : await productService.create(productData)
+        if (success) {
+            onClose()
         }
-        onClose()
     }
 
     return (
@@ -131,22 +110,6 @@ export function ProductForm({ product, onClose }: ProductFormProps) {
                             {errors.name && (
                                 <p className="text-sm text-destructive">{errors.name.message}</p>
                             )}
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="sku">SKU</Label>
-                            <Input
-                                id="sku"
-                                {...register('sku', { required: 'SKU الزامی است' })}
-                            />
-                            {errors.sku && (
-                                <p className="text-sm text-destructive">{errors.sku.message}</p>
-                            )}
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="barcode">بارکد</Label>
-                            <Input id="barcode" {...register('barcode')} />
                         </div>
 
                         <div className="space-y-2">
@@ -190,15 +153,6 @@ export function ProductForm({ product, onClose }: ProductFormProps) {
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="purchase_price">قیمت خرید</Label>
-                            <Input
-                                id="purchase_price"
-                                type="number"
-                                {...register('purchase_price', { valueAsNumber: true, min: 0 })}
-                            />
-                        </div>
-
-                        <div className="space-y-2">
                             <Label htmlFor="sale_price">قیمت فروش</Label>
                             <Input
                                 id="sale_price"
@@ -214,25 +168,6 @@ export function ProductForm({ product, onClose }: ProductFormProps) {
                             )}
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="current_stock">موجودی فعلی</Label>
-                            <Input
-                                id="current_stock"
-                                type="number"
-                                step="0.01"
-                                {...register('current_stock', { valueAsNumber: true, min: 0 })}
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="min_stock">حداقل موجودی</Label>
-                            <Input
-                                id="min_stock"
-                                type="number"
-                                step="0.01"
-                                {...register('min_stock', { valueAsNumber: true, min: 0 })}
-                            />
-                        </div>
                     </div>
 
                     <div className="space-y-2">
