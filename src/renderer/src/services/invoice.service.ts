@@ -10,7 +10,8 @@ import type {
     InvoiceListParams,
     InvoiceListResult,
     Payment,
-    UpdateInvoiceInput
+    UpdateInvoiceInput,
+    CheckoutTipInput
 } from 'src/shared/types'
 
 interface CompleteInvoiceData {
@@ -18,6 +19,7 @@ interface CompleteInvoiceData {
     totals: CompleteInvoiceInput
     payments: CreatePaymentInput[]
     customer_credit_amount?: number
+    tips?: CheckoutTipInput[]
 }
 interface VoidInvoiceData {
     invoice_id: number

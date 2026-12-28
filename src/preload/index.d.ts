@@ -49,7 +49,11 @@ import type {
   CheckListResult,
   CheckSummary,
   CreateCheckInput,
-  UpdateCheckInput
+  UpdateCheckInput,
+  Tip,
+  CreateTipInput,
+  SettleTipInput,
+  TipOverview
 } from '../shared/types'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
 
@@ -365,6 +369,16 @@ export interface ChecksApi {
   markPending(id: number): Promise<ServiceResult<Check>>
 }
 
+export interface TipsApi {
+  create(data: CreateTipInput): Promise<ServiceResult<{ id: number }>>
+  settle(
+    data: SettleTipInput
+  ): Promise<ServiceResult<{ paid_amount: number; remaining_amount: number }>>
+  getOverview(shiftId?: number): Promise<ServiceResult<TipOverview>>
+  getByShift(shiftId: number): Promise<ServiceResult<Tip[]>>
+  getAll(): Promise<ServiceResult<Tip[]>>
+}
+
 export interface CreditApi {
   getCreditInvoices(customerId: number): Promise<ServiceResult<CreditInvoiceInfo[]>>
   getCustomerLedger(customerId: number): Promise<ServiceResult<CustomerLedgerEntry[]>>
@@ -419,4 +433,5 @@ export interface Api {
   backup: BackupApi
   credit: CreditApi
   checks: ChecksApi
+  tips: TipsApi
 }

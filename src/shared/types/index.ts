@@ -103,3 +103,16 @@ export type {
   SettlementPaymentMethod,
   CustomerLedgerEntry
 } from './credit.types'
+
+export type {
+  Tip,
+  TipPayout,
+  TipPaymentMethod,
+  TipStatus,
+  CreateTipInput,
+  CheckoutTipInput,
+  SettleTipInput,
+  TipEmployeeBalance,
+  TipShiftSummary,
+  TipOverview
+} from './tip.types'

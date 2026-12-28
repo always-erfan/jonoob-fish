@@ -103,6 +103,9 @@ export function PrintReport({ report }: { report: ShiftReport }) {
 
     const settlements = report.settlements?.payments ?? []
     const settlementsTotal = report.settlements?.total_amount ?? sb.additions.settlements
+    const tipSummary = report.tip_summary
+    const hasTipActivity =
+        tipSummary.collected_total > 0 || tipSummary.paid_total > 0
 
     const formatSettlementMethod = (method: string, bankCardId?: number | null) => {
         const label = paymentMethodLabels[method] ?? method
@@ -229,6 +232,16 @@ export function PrintReport({ report }: { report: ShiftReport }) {
             tone: 'negative' as const,
         },
         {
+            label: 'کسر: پرداخت انعام همین شیفت',
+            value: deduction(sb.deductions.tips_paid),
+            tone: 'negative' as const,
+        },
+        {
+            label: 'کسر: نسیه از انعام قبل',
+            value: deduction(sb.deductions.previous_tips_paid),
+            tone: 'negative' as const,
+        },
+        {
             label: 'جمع کسورات',
             value: deduction(sb.total_deductions),
             bold: true,
@@ -255,6 +268,11 @@ export function PrintReport({ report }: { report: ShiftReport }) {
         {
             label: 'افزودن: وصول مطالبات (تسویه نسیه و چک)',
             value: addition(sb.additions.settlements),
+            tone: 'positive',
+        },
+        {
+            label: 'افزودن: انعام کارکنان دریافتی',
+            value: addition(sb.additions.tips_collected),
             tone: 'positive',
         },
         {
@@ -717,6 +735,70 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                 </section>
             </div>
 
+            {hasTipActivity && (
+                <section className="rp-section">
+                    <div className="rp-section-header">
+                        <span className="rp-section-title">انعام کارکنان</span>
+                        <span className="rp-section-subtitle">
+                            انعام‌های دریافتی و پرداختی در این شیفت
+                        </span>
+                    </div>
+                    <table className="rp-table">
+                        <thead>
+                            <tr>
+                                <th style={{ width: '18%' }}>نوع</th>
+                                <th>کارمند</th>
+                                <th style={{ width: '18%' }}>فاکتور</th>
+                                <th style={{ width: '18%' }}>روش / شرح</th>
+                                <th style={{ width: '22%' }}>مبلغ (تومان)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {tipSummary.collected_items.map((tip) => (
+                                <tr key={`collected-${tip.tip_id}`}>
+                                    <td>انعام دریافتی</td>
+                                    <td>{tip.employee_name}</td>
+                                    <td>{tip.invoice_number ?? '—'}</td>
+                                    <td>
+                                        {paymentMethodLabels[tip.method] ?? tip.method}
+                                    </td>
+                                    <td className="rp-num">{formatNumber(tip.amount)}</td>
+                                </tr>
+                            ))}
+                            {tipSummary.payout_items.map((payout) => (
+                                <tr key={`payout-${payout.payout_id}`}>
+                                    <td>
+                                        {payout.is_previous_shift
+                                            ? 'نسیه از انعام قبل'
+                                            : 'پرداخت انعام'}
+                                    </td>
+                                    <td>{payout.employee_name}</td>
+                                    <td>{payout.invoice_number ?? '—'}</td>
+                                    <td>
+                                        {payout.is_previous_shift
+                                            ? 'نسیه از انعام قبل'
+                                            : 'انعام همین شیفت'}
+                                    </td>
+                                    <td className="rp-num">{formatNumber(payout.amount)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colSpan={4}>
+                                    جمع دریافتی / پرداختی / نسیه از انعام قبل
+                                </td>
+                                <td className="rp-num">
+                                    {formatNumber(tipSummary.collected_total)} /{' '}
+                                    {formatNumber(tipSummary.paid_total)} /{' '}
+                                    {formatNumber(tipSummary.paid_from_previous)}
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </section>
+            )}
+
             <div className="rp-grid-2">
                 <section className="rp-section">
                     <div className="rp-section-header">
@@ -837,7 +919,7 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                     </div>
                     <div className="rp-cash-item">
                         <div className="rp-cash-label">
-                            دریافت نقدی (فروش و تسویه نسیه)
+                            دریافت نقدی (فروش، تسویه نسیه و انعام)
                         </div>
                         <div className="rp-cash-value">
                             {money(report.cash_reconciliation.cash_received)}

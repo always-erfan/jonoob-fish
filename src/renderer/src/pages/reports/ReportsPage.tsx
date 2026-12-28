@@ -20,6 +20,7 @@ import {
     TrendingUp,
     DollarSign,
     RotateCcw,
+    HandCoins,
 } from 'lucide-react'
 import type { ShiftReport, Shift, GenerateShiftReportInput } from 'src/shared/types'
 import { PrintReport } from './PrintReport'
@@ -311,6 +312,29 @@ export default function ReportsPage() {
                                             <span className="text-muted-foreground">تخفیف‌ها و بن:</span>
                                             <span className="font-medium text-destructive">-{formatPrice(report.scale_breakdown.deductions.discounts)}</span>
                                         </div>
+                                        {report.scale_breakdown.deductions.tips_paid > 0 && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-muted-foreground">
+                                                    پرداخت انعام همین شیفت:
+                                                </span>
+                                                <span className="font-medium text-destructive">
+                                                    -{formatPrice(report.scale_breakdown.deductions.tips_paid)}
+                                                </span>
+                                            </div>
+                                        )}
+                                        {report.scale_breakdown.deductions.previous_tips_paid > 0 && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-muted-foreground">
+                                                    نسیه از انعام قبل:
+                                                </span>
+                                                <span className="font-medium text-destructive">
+                                                    -{formatPrice(
+                                                        report.scale_breakdown.deductions
+                                                            .previous_tips_paid
+                                                    )}
+                                                </span>
+                                            </div>
+                                        )}
                                         <div className="flex justify-between border-t pt-2 mt-2">
                                             <span className="font-bold">جمع کسورات:</span>
                                             <span className="font-bold text-destructive">-{formatPrice(report.scale_breakdown.total_deductions)} تومان</span>
@@ -355,6 +379,18 @@ export default function ReportsPage() {
                                             <span className="font-medium text-green-600">+{formatPrice(report.scale_breakdown.additions.non_weighted_sales)}</span>
                                         </div>
                                     )}
+                                    {report.scale_breakdown.additions.tips_collected > 0 && (
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">
+                                                انعام کارکنان دریافتی:
+                                            </span>
+                                            <span className="font-medium text-green-600">
+                                                +{formatPrice(
+                                                    report.scale_breakdown.additions.tips_collected
+                                                )}
+                                            </span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between border-t pt-2 mt-2">
                                         <span className="font-bold">جمع اضافات:</span>
                                         <span className="font-bold text-green-600">+{formatPrice(report.scale_breakdown.total_additions)} تومان</span>
@@ -384,6 +420,72 @@ export default function ReportsPage() {
                                                 </div>
                                             ))}
                                         </div>
+                                    </div>
+                                )}
+                                {(report.tip_summary.collected_total > 0 ||
+                                    report.tip_summary.paid_total > 0) && (
+                                    <div className="mt-4 p-3 bg-amber-50 rounded-lg space-y-2">
+                                        <h5 className="font-semibold flex items-center gap-2">
+                                            <HandCoins className="h-4 w-4" />
+                                            جزئیات انعام کارکنان
+                                        </h5>
+                                        {report.tip_summary.collected_items.map((tip) => (
+                                            <div
+                                                key={`collected-${tip.tip_id}`}
+                                                className="flex justify-between gap-2 text-sm"
+                                            >
+                                                <span>
+                                                    {tip.employee_name} - انعام دریافتی
+                                                    {tip.invoice_number
+                                                        ? ` (فاکتور ${tip.invoice_number})`
+                                                        : ''}
+                                                    {' - '}
+                                                    {tip.method === 'card'
+                                                        ? 'کارت بانکی'
+                                                        : getPaymentMethodName(tip.method)}
+                                                </span>
+                                                <span className="font-medium text-green-700">
+                                                    +{formatPrice(tip.amount)} تومان
+                                                </span>
+                                            </div>
+                                        ))}
+                                        {report.tip_summary.payout_items.map((payout) => (
+                                            <div
+                                                key={`payout-${payout.payout_id}`}
+                                                className="flex justify-between gap-2 text-sm"
+                                            >
+                                                <span>
+                                                    {payout.employee_name} -{' '}
+                                                    {payout.is_previous_shift
+                                                        ? 'نسیه از انعام قبل'
+                                                        : 'پرداخت انعام همین شیفت'}
+                                                </span>
+                                                <span className="font-medium text-destructive">
+                                                    -{formatPrice(payout.amount)} تومان
+                                                </span>
+                                            </div>
+                                        ))}
+                                        <div className="flex justify-between border-t pt-2 text-sm font-bold">
+                                            <span>
+                                                جمع انعام دریافتی / پرداختی:
+                                            </span>
+                                            <span>
+                                                +{formatPrice(report.tip_summary.collected_total)}{' '}
+                                                / -
+                                                {formatPrice(report.tip_summary.paid_total)} تومان
+                                            </span>
+                                        </div>
+                                        {report.tip_summary.paid_from_previous > 0 && (
+                                            <div className="flex justify-between text-sm text-amber-800">
+                                                <span>از آن بابت نسیه از انعام قبل:</span>
+                                                <span className="font-semibold">
+                                                    {formatPrice(
+                                                        report.tip_summary.paid_from_previous
+                                                    )}{' '}
+                                                    تومان
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                                 <div className="p-4 bg-green-100 rounded-lg mt-4">

@@ -26,7 +26,9 @@ import type {
   CreditSettlementInput,
   CheckListParams,
   CreateCheckInput,
-  UpdateCheckInput
+  UpdateCheckInput,
+  CreateTipInput,
+  SettleTipInput
 } from '../shared/types'
 import type { CompleteInvoiceData, VoidInvoiceData } from '../main/services/invoice.service'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
@@ -264,6 +266,13 @@ const api = {
     markBounced: (id: number, note?: string) =>
       ipcRenderer.invoke('checks:markBounced', id, note),
     markPending: (id: number) => ipcRenderer.invoke('checks:markPending', id)
+  },
+  tips: {
+    create: (data: CreateTipInput) => ipcRenderer.invoke('tips:create', data),
+    settle: (data: SettleTipInput) => ipcRenderer.invoke('tips:settle', data),
+    getOverview: (shiftId?: number) => ipcRenderer.invoke('tips:getOverview', shiftId),
+    getByShift: (shiftId: number) => ipcRenderer.invoke('tips:getByShift', shiftId),
+    getAll: () => ipcRenderer.invoke('tips:getAll')
   }
 }
 

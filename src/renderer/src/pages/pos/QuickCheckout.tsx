@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/libs/utils'
 import { useCartStore } from '@/stores/cartStore'
 import { useQuickPaymentStore } from '@/stores/quickPaymentStore'
@@ -11,7 +12,7 @@ import { shiftService } from '@/services/shift.service'
 import { toast } from 'sonner'
 import { logger } from '@/utils/logger'
 import type { BankCard, CreatePaymentInput, Customer } from 'src/shared/types'
-import { Banknote, Check, CreditCard, Loader2, Plus, X, Zap } from 'lucide-react'
+import { Banknote, Check, CreditCard, HandCoins, Loader2, Plus, X, Zap } from 'lucide-react'
 
 interface QuickCheckoutProps {
     customer: Customer | null
@@ -36,6 +37,10 @@ export function QuickCheckout({ customer, onComplete }: QuickCheckoutProps) {
     const [holderName, setHolderName] = useState('')
     const [isSavingCard, setIsSavingCard] = useState(false)
     const [isProcessing, setIsProcessing] = useState(false)
+    const [showTip, setShowTip] = useState(false)
+    const [tipAmount, setTipAmount] = useState(0)
+    const [tipEmployee, setTipEmployee] = useState('')
+    const [tipPaidImmediately, setTipPaidImmediately] = useState(false)
 
     useEffect(() => {
         let cancelled = false
@@ -113,6 +118,11 @@ export function QuickCheckout({ customer, onComplete }: QuickCheckoutProps) {
             toast.error('برای پرداخت کارتی، کارت بانکی را انتخاب کنید')
             return
         }
+        const normalizedTipAmount = Number.isFinite(tipAmount) ? Math.max(0, tipAmount) : 0
+        if (normalizedTipAmount > 0 && !tipEmployee.trim()) {
+            toast.error('نام کارمند برای انعام را وارد کنید')
+            return
+        }
 
         setIsProcessing(true)
         try {
@@ -167,7 +177,19 @@ export function QuickCheckout({ customer, onComplete }: QuickCheckoutProps) {
                         discount: totalDiscount,
                         total: totalAmount
                     },
-                    payments
+                    payments,
+                    tips:
+                        normalizedTipAmount > 0
+                            ? [
+                                  {
+                                      employee_name: tipEmployee.trim(),
+                                      amount: normalizedTipAmount,
+                                      method,
+                                      bank_card_id: isCard ? selectedCard?.id ?? null : null,
+                                      pay_immediately: tipPaidImmediately
+                                  }
+                              ]
+                            : undefined
                 },
                 { silent: true }
             )
@@ -177,6 +199,15 @@ export function QuickCheckout({ customer, onComplete }: QuickCheckoutProps) {
             toast.success(
                 `فاکتور ${invoice.invoice_number} با پرداخت ${isCard ? 'کارتی' : 'نقدی'} ثبت شد`
             )
+            if (normalizedTipAmount > 0 && !tipPaidImmediately) {
+                toast.info(
+                    `انعام ${new Intl.NumberFormat('fa-IR').format(normalizedTipAmount)} تومانی در آورده‌های شیفت ثبت و نگهداری می‌شود`
+                )
+            }
+            setTipAmount(0)
+            setTipEmployee('')
+            setTipPaidImmediately(false)
+            setShowTip(false)
             onComplete()
         } catch (error) {
             logger.error('Failed to complete quick checkout', error)
@@ -265,6 +296,22 @@ export function QuickCheckout({ customer, onComplete }: QuickCheckoutProps) {
                 )}
 
                 <Button
+                    type="button"
+                    variant={showTip || tipAmount > 0 ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setShowTip((value) => !value)}
+                    className="h-10 shrink-0 rounded-xl px-3 text-[11px]"
+                >
+                    <HandCoins className="h-3.5 w-3.5" />
+                    انعام
+                    {tipAmount > 0 && (
+                        <span className="font-mono text-[10px] opacity-90">
+                            {new Intl.NumberFormat('fa-IR').format(tipAmount)}
+                        </span>
+                    )}
+                </Button>
+
+                <Button
                     onClick={handleQuickCheckout}
                     disabled={items.length === 0 || isProcessing}
                     className="ms-auto h-10 shrink-0 rounded-xl px-4 text-xs font-bold shadow-sm max-lg:w-full"
@@ -277,6 +324,55 @@ export function QuickCheckout({ customer, onComplete }: QuickCheckoutProps) {
                     {isCard ? 'ثبت خرید کارتی' : 'ثبت خرید نقدی'}
                 </Button>
             </div>
+
+            {showTip && (
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-2.5">
+                    <div className="min-w-[130px] flex-1 space-y-1">
+                        <Label htmlFor="quick-tip-employee" className="text-[10px] text-muted-foreground">
+                            نام کارمند
+                        </Label>
+                        <Input
+                            id="quick-tip-employee"
+                            value={tipEmployee}
+                            onChange={(event) => setTipEmployee(event.target.value)}
+                            placeholder="مثلاً علی"
+                            className="h-8 rounded-lg text-xs"
+                        />
+                    </div>
+                    <div className="min-w-[120px] flex-1 space-y-1">
+                        <Label htmlFor="quick-tip-amount" className="text-[10px] text-muted-foreground">
+                            مبلغ انعام (تومان) - جدا از فاکتور
+                        </Label>
+                        <Input
+                            id="quick-tip-amount"
+                            type="number"
+                            min={0}
+                            value={tipAmount || ''}
+                            onChange={(event) => setTipAmount(Number(event.target.value))}
+                            placeholder="۰"
+                            className="h-8 rounded-lg text-xs"
+                        />
+                    </div>
+                    <div className="flex min-w-[180px] flex-1 items-center gap-2 pb-1">
+                        <Checkbox
+                            id="quick-tip-paid"
+                            checked={tipPaidImmediately}
+                            onCheckedChange={(checked) =>
+                                setTipPaidImmediately(checked === true)
+                            }
+                        />
+                        <Label
+                            htmlFor="quick-tip-paid"
+                            className="cursor-pointer text-[11px] leading-tight"
+                        >
+                            پرداخت انعام در همین شیفت
+                            <span className="block text-[10px] font-normal text-muted-foreground">
+                                در غیر این صورت در آورده‌ها ثبت و بعداً پرداخت می‌شود
+                            </span>
+                        </Label>
+                    </div>
+                </div>
+            )}
 
             {isCard && showAddCard && (
                 <form

@@ -13,16 +13,19 @@ import type {
   UpdateInvoiceInput,
   Product,
   BankCard,
-  Check
+  Check,
+  CheckoutTipInput
 } from '../../shared/types'
 import { creditService } from './credit.service'
 import { validateCheckFields } from './check.validation'
+import { tipService } from './tip.service'
 
 export interface CompleteInvoiceData {
   invoice_id: number
   totals: CompleteInvoiceInput
   payments: CreatePaymentInput[]
   customer_credit_amount?: number
+  tips?: CheckoutTipInput[]
 }
 
 export interface VoidInvoiceData {
@@ -783,74 +786,105 @@ export class InvoiceService {
         }
       }
 
-      // Complete the invoice with totals
-      models.invoice!.complete(data.invoice_id, data.totals)
-
-      // If there's credit, set the remaining_credit on invoice
-      if (creditAmount > 0 && invoice.customer_id) {
-        models.invoice!.updateById(data.invoice_id, {
-          remaining_credit: creditAmount,
-          paid_credit: 0
-        })
+      const tips = data.tips ?? []
+      for (const tip of tips) {
+        const tipError = tipService.validateTipInput(tip)
+        if (!tipError.success) {
+          return { success: false, error: tipError.error }
+        }
       }
-
-      // Reduce stock and record movements
-      for (const item of items) {
-        models.product!.reduceStock(item.product_id, item.quantity)
-
-        models.inventoryMovement!.create({
-          product_id: item.product_id,
-          type: 'sale',
-          quantity: -item.quantity,
-          reason: `Sale - Invoice ${invoice.invoice_number}`,
-          user_id: invoice.user_id
-        })
-      }
-
-      // Record payments and check records
-      for (const payment of data.payments) {
-        const paymentId = models.payment!.create({
-          ...payment,
-          invoice_id: data.invoice_id,
-          customer_id: invoice.customer_id ?? null,
-          payment_purpose: 'new_invoice'
-        })
-
-        if (payment.method === 'check' && payment.check && invoice.customer_id) {
-          models.check!.create({
-            customer_id: invoice.customer_id,
-            invoice_id: data.invoice_id,
-            payment_id: paymentId,
-            check_number: payment.check.check_number.trim(),
-            bank_name: payment.check.bank_name?.trim() || null,
-            amount: payment.amount,
-            registered_date: payment.check.registered_date,
-            due_date: payment.check.due_date,
-            notes: payment.check.notes?.trim() || null
-          })
+      if (tips.length > 0) {
+        const shift = models.shift!.findById(invoice.shift_id)
+        if (!shift || shift.status !== 'open') {
+          return { success: false, error: 'برای ثبت انعام باید شیفت باز باشد' }
         }
       }
 
-      // Update customer credit and record in ledger
-      if (creditAmount > 0 && invoice.customer_id) {
-        creditService.addCredit({
-          customer_id: invoice.customer_id,
-          amount: creditAmount,
-          invoice_id: data.invoice_id,
-          shift_id: invoice.shift_id,
-          user_id: invoice.user_id
-        })
-      }
+      getDatabase().transaction(() => {
+        // Complete the invoice with totals
+        models.invoice!.complete(data.invoice_id, data.totals)
 
-      // Log activity
-      models.activityLog!.create({
-        user_id: invoice.user_id,
-        shift_id: invoice.shift_id,
-        action: 'COMPLETE_INVOICE',
-        entity_type: 'invoice',
-        entity_id: data.invoice_id,
-        details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}, Discount: ${data.totals.discount}, Credit: ${creditAmount}`
-      })
+        // If there's credit, set the remaining_credit on invoice
+        if (creditAmount > 0 && invoice.customer_id) {
+          models.invoice!.updateById(data.invoice_id, {
+            remaining_credit: creditAmount,
+            paid_credit: 0
+          })
+        }
+
+        // Reduce stock and record movements
+        for (const item of items) {
+          models.product!.reduceStock(item.product_id, item.quantity)
+
+          models.inventoryMovement!.create({
+            product_id: item.product_id,
+            type: 'sale',
+            quantity: -item.quantity,
+            reason: `Sale - Invoice ${invoice.invoice_number}`,
+            user_id: invoice.user_id
+          })
+        }
+
+        // Record payments and check records
+        for (const payment of data.payments) {
+          const paymentId = models.payment!.create({
+            ...payment,
+            invoice_id: data.invoice_id,
+            customer_id: invoice.customer_id ?? null,
+            payment_purpose: 'new_invoice'
+          })
+
+          if (payment.method === 'check' && payment.check && invoice.customer_id) {
+            models.check!.create({
+              customer_id: invoice.customer_id,
+              invoice_id: data.invoice_id,
+              payment_id: paymentId,
+              check_number: payment.check.check_number.trim(),
+              bank_name: payment.check.bank_name?.trim() || null,
+              amount: payment.amount,
+              registered_date: payment.check.registered_date,
+              due_date: payment.check.due_date,
+              notes: payment.check.notes?.trim() || null
+            })
+          }
+        }
+
+        // Update customer credit and record in ledger
+        if (creditAmount > 0 && invoice.customer_id) {
+          const creditResult = creditService.addCredit({
+            customer_id: invoice.customer_id,
+            amount: creditAmount,
+            invoice_id: data.invoice_id,
+            shift_id: invoice.shift_id,
+            user_id: invoice.user_id
+          })
+          if (!creditResult.success) {
+            throw new Error(creditResult.error || 'خطا در ثبت نسیه مشتری')
+          }
+        }
+
+        // Record employee tips collected with this invoice
+        for (const tip of tips) {
+          const tipResult = tipService.createTip({
+            ...tip,
+            shift_id: invoice.shift_id,
+            invoice_id: data.invoice_id
+          })
+          if (!tipResult.success) {
+            throw new Error(tipResult.error || 'خطا در ثبت انعام')
+          }
+        }
+
+        // Log activity
+        models.activityLog!.create({
+          user_id: invoice.user_id,
+          shift_id: invoice.shift_id,
+          action: 'COMPLETE_INVOICE',
+          entity_type: 'invoice',
+          entity_id: data.invoice_id,
+          details: `Invoice ${invoice.invoice_number} completed. Total: ${data.totals.total}, Discount: ${data.totals.discount}, Credit: ${creditAmount}`
+        })
+      })()
 
       return { success: true }
     } catch (error) {

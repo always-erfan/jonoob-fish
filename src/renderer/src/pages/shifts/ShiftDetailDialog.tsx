@@ -88,6 +88,8 @@ const activityActionLabels: Record<string, string> = {
     VOID_INVOICE: 'ابطال فاکتور',
     EDIT_INVOICE: 'ویرایش فاکتور',
     CLEAR_CHECK: 'وصول چک',
+    TIP_COLLECTED: 'ثبت انعام کارکنان',
+    PAY_TIP: 'پرداخت انعام کارکنان',
 }
 
 function StatCard({
@@ -449,6 +451,131 @@ export function ShiftDetailDialog({ shiftId, onClose }: ShiftDetailDialogProps) 
                                                 <span>{formatPrice(report?.cash_reconciliation.difference)} تومان</span>
                                             </div>
                                         </div>
+                                    </div>
+
+                                    <div className="rounded-xl border bg-card p-4">
+                                        <h3 className="mb-3 font-semibold">انعام کارکنان</h3>
+                                        <div className="space-y-2 text-sm">
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">
+                                                    انعام دریافتی شیفت
+                                                </span>
+                                                <span>
+                                                    {formatPrice(
+                                                        report?.tip_summary.collected_total ?? 0
+                                                    )}{' '}
+                                                    تومان
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">
+                                                    نقدی / کارتی
+                                                </span>
+                                                <span>
+                                                    {formatPrice(
+                                                        report?.tip_summary.collected_cash ?? 0
+                                                    )}{' '}
+                                                    /{' '}
+                                                    {formatPrice(
+                                                        report?.tip_summary.collected_card ?? 0
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">
+                                                    پرداخت انعام همین شیفت
+                                                </span>
+                                                <span>
+                                                    {formatPrice(
+                                                        report?.scale_breakdown.deductions
+                                                            .tips_paid ?? 0
+                                                    )}{' '}
+                                                    تومان
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">
+                                                    نسیه از انعام قبل
+                                                </span>
+                                                <span className="text-destructive">
+                                                    {formatPrice(
+                                                        report?.tip_summary.paid_from_previous ?? 0
+                                                    )}{' '}
+                                                    تومان
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between border-t pt-2">
+                                                <span className="text-muted-foreground">
+                                                    جمع پرداخت انعام
+                                                </span>
+                                                <span className="font-semibold">
+                                                    {formatPrice(
+                                                        report?.tip_summary.paid_total ?? 0
+                                                    )}{' '}
+                                                    تومان
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {(report?.tip_summary.collected_items.length ?? 0) > 0 && (
+                                            <div className="mt-3 border-t pt-3">
+                                                <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                                                    انعام‌های دریافتی
+                                                </p>
+                                                <div className="space-y-1 text-sm">
+                                                    {report?.tip_summary.collected_items.map(
+                                                        (tip) => (
+                                                            <div
+                                                                key={`collected-${tip.tip_id}`}
+                                                                className="flex justify-between gap-2"
+                                                            >
+                                                                <span>
+                                                                    {tip.employee_name}
+                                                                    {tip.invoice_number
+                                                                        ? ` • ${tip.invoice_number}`
+                                                                        : ''}
+                                                                    {' • '}
+                                                                    {paymentMethodLabels[
+                                                                        tip.method
+                                                                    ] ?? tip.method}
+                                                                </span>
+                                                                <span>
+                                                                    {formatPrice(tip.amount)} تومان
+                                                                </span>
+                                                            </div>
+                                                        )
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+                                        {(report?.tip_summary.payout_items.length ?? 0) > 0 && (
+                                            <div className="mt-3 border-t pt-3">
+                                                <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                                                    پرداخت‌های انعام
+                                                </p>
+                                                <div className="space-y-1 text-sm">
+                                                    {report?.tip_summary.payout_items.map(
+                                                        (payout) => (
+                                                            <div
+                                                                key={`payout-${payout.payout_id}`}
+                                                                className="flex justify-between gap-2"
+                                                            >
+                                                                <span>
+                                                                    {payout.employee_name}
+                                                                    {' • '}
+                                                                    {payout.is_previous_shift
+                                                                        ? 'نسیه از انعام قبل'
+                                                                        : 'انعام همین شیفت'}
+                                                                </span>
+                                                                <span>
+                                                                    {formatPrice(payout.amount)}{' '}
+                                                                    تومان
+                                                                </span>
+                                                            </div>
+                                                        )
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="rounded-xl border bg-card p-4">

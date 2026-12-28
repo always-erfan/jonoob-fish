@@ -11,10 +11,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useShiftStore } from '@/stores/shiftStore'
-import { expenseService } from '@/services/expense.service'
-import { invoiceService } from '@/services/invoice.service'
+import { reportService } from '@/services/report.service'
 import { logger } from '@/utils/logger'
-import type { Shift } from 'src/shared/types'
+import type { Shift, ShiftReport } from 'src/shared/types'
 
 interface CloseShiftFormProps {
     shift: Shift
@@ -27,6 +26,7 @@ export function CloseShiftForm({ shift, onClose }: CloseShiftFormProps) {
     const [expectedCash, setExpectedCash] = useState<number>(0)
     const [cashReceived, setCashReceived] = useState<number>(0)
     const [cashExpenses, setCashExpenses] = useState<number>(0)
+    const [report, setReport] = useState<ShiftReport | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     useEffect(() => {
@@ -35,32 +35,15 @@ export function CloseShiftForm({ shift, onClose }: CloseShiftFormProps) {
 
     const calculateExpectedCash = async () => {
         try {
-            // Get completed invoices for this shift
-            const invoicesResult = await window.api.invoices.getCompletedByShift(shift.id!)
-            const invoices = invoicesResult.success ? invoicesResult.data || [] : []
+            const reportData = await reportService.generateShiftReport({
+                shift_id: shift.id!
+            })
+            if (!reportData) return
 
-            // Calculate total cash received by summing cash payments
-            let totalCashReceived = 0
-            for (const invoice of invoices) {
-                const paymentsResult = await window.api.payments.getByInvoice(invoice.id!)
-                const payments = paymentsResult.success ? paymentsResult.data || [] : []
-
-                for (const payment of payments) {
-                    if (payment.method === 'cash') {
-                        totalCashReceived += payment.amount
-                    }
-                }
-            }
-
-            // Get expenses
-            const expenses = await expenseService.getTotalByShift(shift.id!)
-            const expensesTotal = expenses || 0
-
-            const expected = shift.opening_cash + totalCashReceived - expensesTotal
-
-            setCashReceived(totalCashReceived)
-            setCashExpenses(expensesTotal)
-            setExpectedCash(expected)
+            setReport(reportData)
+            setCashReceived(reportData.cash_reconciliation.cash_received)
+            setCashExpenses(reportData.cash_reconciliation.cash_expenses)
+            setExpectedCash(reportData.cash_reconciliation.expected_cash)
         } catch (error) {
             logger.error('Failed to calculate expected cash', error)
         }
@@ -106,10 +89,30 @@ export function CloseShiftForm({ shift, onClose }: CloseShiftFormProps) {
                             <span>هزینه‌های نقدی:</span>
                             <span className="font-medium text-destructive">-{formatPrice(cashExpenses)}</span>
                         </div>
+                        {report && report.tip_summary.collected_total > 0 && (
+                            <div className="flex justify-between text-sm">
+                                <span>انعام دریافتی شیفت:</span>
+                                <span className="font-medium text-amber-700">
+                                    +{formatPrice(report.tip_summary.collected_total)}
+                                </span>
+                            </div>
+                        )}
+                        {report && report.tip_summary.paid_from_previous > 0 && (
+                            <div className="flex justify-between text-sm">
+                                <span>نسیه از انعام قبل:</span>
+                                <span className="font-medium text-destructive">
+                                    -{formatPrice(report.tip_summary.paid_from_previous)}
+                                </span>
+                            </div>
+                        )}
                         <div className="border-t pt-2 flex justify-between font-bold">
                             <span>موجودی مورد انتظار:</span>
                             <span className="text-primary">{formatPrice(expectedCash)}</span>
                         </div>
+                        <p className="text-[11px] text-muted-foreground">
+                            موجودی مورد انتظار مطابق گزارش کامل پایان شیفت (شامل فروش ترازو،
+                            کسورات، آورده‌ها و انعام) محاسبه می‌شود.
+                        </p>
                     </div>
 
                     <div className="space-y-2">
