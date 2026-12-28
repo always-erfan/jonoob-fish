@@ -86,6 +86,7 @@ const expenseCategoryLabels: Record<string, string> = {
 const activityActionLabels: Record<string, string> = {
     COMPLETE_INVOICE: 'ثبت فاکتور',
     VOID_INVOICE: 'ابطال فاکتور',
+    DELETE_INVOICE: 'حذف فاکتور',
     EDIT_INVOICE: 'ویرایش فاکتور',
     CLEAR_CHECK: 'وصول چک',
     TIP_COLLECTED: 'ثبت انعام کارکنان',

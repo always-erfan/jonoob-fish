@@ -18,9 +18,19 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { invoiceService } from '@/services/invoice.service'
 import { logger } from '@/utils/logger'
-import { Edit, Eye, FileText, FilterX, Search } from 'lucide-react'
+import { Edit, Eye, FileText, FilterX, Search, Trash2 } from 'lucide-react'
 import type { InvoiceListItem, InvoiceStatus, SaleType } from 'src/shared/types'
 
 const formatPrice = (value: number) =>
@@ -72,6 +82,8 @@ export function InvoicesPage() {
     const [statusFilter, setStatusFilter] = useState<InvoiceStatus | 'all'>('all')
     const [saleTypeFilter, setSaleTypeFilter] = useState<SaleType | 'all'>('all')
     const [isLoading, setIsLoading] = useState(false)
+    const [invoiceToDelete, setInvoiceToDelete] = useState<InvoiceListItem | null>(null)
+    const [isDeleting, setIsDeleting] = useState(false)
 
     const loadInvoices = useCallback(async () => {
         setIsLoading(true)
@@ -127,6 +139,20 @@ export function InvoicesPage() {
     const handlePageSizeChange = (value: string) => {
         setPageSize(Number(value))
         setPage(1)
+    }
+
+    const handleDeleteInvoice = async () => {
+        if (!invoiceToDelete?.id) return
+        setIsDeleting(true)
+        try {
+            const deleted = await invoiceService.delete(invoiceToDelete.id)
+            if (deleted) {
+                setInvoiceToDelete(null)
+                await loadInvoices()
+            }
+        } finally {
+            setIsDeleting(false)
+        }
     }
 
     const totalPages = Math.max(1, Math.ceil(total / pageSize))
@@ -351,6 +377,14 @@ export function InvoicesPage() {
                                                         <Edit className="h-4 w-4" />
                                                     </Button>
                                                 )}
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    title="حذف فاکتور"
+                                                    onClick={() => setInvoiceToDelete(invoice)}
+                                                >
+                                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                                </Button>
                                             </div>
                                         </TableCell>
                                     </TableRow>
@@ -404,6 +438,39 @@ export function InvoicesPage() {
                     </div>
                 </div>
             </div>
+
+            <AlertDialog
+                open={Boolean(invoiceToDelete)}
+                onOpenChange={(open) => {
+                    if (!open && !isDeleting) setInvoiceToDelete(null)
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            حذف فاکتور {invoiceToDelete?.invoice_number ?? ''}؟
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            فاکتور به‌طور کامل حذف می‌شود و قابل بازگشت نیست. موجودی کالا،
+                            پرداخت‌ها، چک‌های در انتظار وصول، نسیه مشتری و انعام‌های مرتبط نیز
+                            به‌صورت خودکار اصلاح می‌شوند.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>انصراف</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            disabled={isDeleting}
+                            onClick={(event) => {
+                                event.preventDefault()
+                                void handleDeleteInvoice()
+                            }}
+                        >
+                            {isDeleting ? 'در حال حذف...' : 'حذف فاکتور'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

@@ -205,6 +205,14 @@ export class TipModel extends BaseModel {
     )
   }
 
+  deleteByInvoice(invoiceId: number): void {
+    this._rawExecute(
+      `DELETE FROM tip_payouts WHERE tip_id IN (SELECT id FROM tips WHERE invoice_id = ?)`,
+      [invoiceId]
+    )
+    this._rawExecute(`DELETE FROM tips WHERE invoice_id = ?`, [invoiceId])
+  }
+
   findAllPayouts(): TipPayout[] {
     return this._rawQuery<TipPayout>(
       `

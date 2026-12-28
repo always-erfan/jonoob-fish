@@ -178,6 +178,7 @@ export interface InvoicesApi {
   create(data: CreateInvoiceInput): Promise<ServiceResult<{ id: number; invoice_number: string }>>
   complete(data: CompleteInvoiceData): Promise<ServiceResult>
   void(data: VoidInvoiceData): Promise<ServiceResult>
+  delete(invoiceId: number): Promise<ServiceResult>
   update(data: UpdateInvoiceInput): Promise<ServiceResult<InvoiceDetail>>
   getShiftTotals(shiftId: number): Promise<
     ServiceResult<{

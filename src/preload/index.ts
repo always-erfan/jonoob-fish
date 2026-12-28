@@ -151,6 +151,7 @@ const api = {
     create: (data: CreateInvoiceInput) => ipcRenderer.invoke('invoices:create', data),
     complete: (data: CompleteInvoiceData) => ipcRenderer.invoke('invoices:complete', data),
     void: (data: VoidInvoiceData) => ipcRenderer.invoke('invoices:void', data),
+    delete: (invoiceId: number) => ipcRenderer.invoke('invoices:delete', invoiceId),
     update: (data: UpdateInvoiceInput) => ipcRenderer.invoke('invoices:update', data),
     getShiftTotals: (shiftId: number) => ipcRenderer.invoke('invoices:getShiftTotals', shiftId),
     addItem: (data: CreateInvoiceItemInput) => ipcRenderer.invoke('invoices:addItem', data),

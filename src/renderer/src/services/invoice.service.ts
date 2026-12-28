@@ -156,6 +156,22 @@ export const invoiceService = {
             return false
         }
     },
+
+    async delete(invoiceId: number): Promise<boolean> {
+        try {
+            const result = await window.api.invoices.delete(invoiceId)
+            if (!result.success) {
+                toast.error(result.error || 'خطا در حذف فاکتور')
+                return false
+            }
+            toast.success('فاکتور با موفقیت حذف شد')
+            return true
+        } catch (error) {
+            logger.error('Failed to delete invoice', error)
+            toast.error('خطای غیرمنتظره در حذف فاکتور')
+            return false
+        }
+    },
     async getShiftTotals(shiftId: number): Promise<{
         total_invoices: number
         total_subtotal: number

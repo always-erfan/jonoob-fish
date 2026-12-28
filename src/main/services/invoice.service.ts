@@ -953,6 +953,88 @@ export class InvoiceService {
     }
   }
 
+  delete(invoiceId: number): ServiceResult {
+    try {
+      const invoice = models.invoice!.findById(invoiceId)
+      if (!invoice) {
+        return { success: false, error: 'فاکتور مورد نظر یافت نشد' }
+      }
+
+      const invoiceChecks = models.check!.findByInvoice(invoiceId)
+      if (invoiceChecks.some((check) => check.status === 'cleared')) {
+        return {
+          success: false,
+          error: 'فاکتور دارای چک وصول‌شده است و قابل حذف نیست'
+        }
+      }
+
+      const creditAllocations = models.invoiceCreditPayment!.findByInvoice(invoiceId)
+      if (creditAllocations.length > 0) {
+        return {
+          success: false,
+          error: 'فاکتور دارای تسویه نسیه است و قابل حذف نیست'
+        }
+      }
+
+      const items = models.invoiceItem!.findByInvoice(invoiceId)
+      const payments = models.payment!.findByInvoice(invoiceId)
+      const creditAmount = payments
+        .filter((payment) => payment.method === 'credit' || payment.is_credit === 1)
+        .reduce((sum, payment) => sum + payment.amount, 0)
+      const restoreStock = invoice.status === 'completed'
+      const reverseCustomerCredit =
+        invoice.status !== 'voided' && creditAmount > 0 && Boolean(invoice.customer_id)
+
+      getDatabase().transaction(() => {
+        if (restoreStock) {
+          for (const item of items) {
+            models.product!.updateStock(item.product_id, item.quantity)
+            models.inventoryMovement!.create({
+              product_id: item.product_id,
+              type: 'return',
+              quantity: item.quantity,
+              reason: `حذف فاکتور ${invoice.invoice_number}`,
+              user_id: invoice.user_id
+            })
+          }
+        }
+
+        models.customerTransaction!.deleteByInvoice(invoiceId)
+
+        if (reverseCustomerCredit && invoice.customer_id) {
+          models.customer!.updateCredit(invoice.customer_id, -creditAmount)
+          models.customerTransaction!.create({
+            customer_id: invoice.customer_id,
+            type: 'manual_adjustment',
+            amount: -creditAmount,
+            reference_invoice_id: null,
+            reference_payment_id: null,
+            description: `حذف فاکتور ${invoice.invoice_number}`
+          })
+        }
+
+        models.tip!.deleteByInvoice(invoiceId)
+        models.check!.deleteByInvoice(invoiceId)
+        models.payment!.deleteByInvoice(invoiceId)
+        models.invoiceItem!.deleteByInvoice(invoiceId)
+        models.invoice!.deleteById(invoiceId)
+
+        models.activityLog!.create({
+          user_id: invoice.user_id,
+          shift_id: invoice.shift_id,
+          action: 'DELETE_INVOICE',
+          entity_type: 'invoice',
+          entity_id: invoiceId,
+          details: `Invoice ${invoice.invoice_number} deleted. Total: ${invoice.total}`
+        })
+      })()
+
+      return { success: true }
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  }
+
   getShiftTotals(shiftId: number): ServiceResult<{
     total_invoices: number
     total_subtotal: number
