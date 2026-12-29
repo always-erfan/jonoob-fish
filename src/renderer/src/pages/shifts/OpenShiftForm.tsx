@@ -10,9 +10,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useShiftStore } from '@/stores/shiftStore'
-import { Sunrise, Sunset } from 'lucide-react'
+import type { ShiftType } from 'src/shared/types'
+import { ShiftTypeSelector } from './components/ShiftTypeSelector'
 
 interface OpenShiftFormProps {
     onClose: () => void
@@ -20,7 +20,7 @@ interface OpenShiftFormProps {
 
 export function OpenShiftForm({ onClose }: OpenShiftFormProps) {
     const { openShift } = useShiftStore()
-    const [shiftType, setShiftType] = useState<'morning' | 'evening'>('morning')
+    const [shiftType, setShiftType] = useState<ShiftType>('morning')
     const [openingCash, setOpeningCash] = useState<number>(0)
     const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -44,28 +44,7 @@ export function OpenShiftForm({ onClose }: OpenShiftFormProps) {
                 </DialogHeader>
 
                 <div className="space-y-4">
-                    <div className="space-y-2">
-                        <Label>نوع شیفت</Label>
-                        <RadioGroup
-                            value={shiftType}
-                            onValueChange={(value) => setShiftType(value as 'morning' | 'evening')}
-                        >
-                            <div className="flex items-center space-x-2 space-x-reverse">
-                                <RadioGroupItem value="morning" id="morning" />
-                                <Label htmlFor="morning" className="flex items-center gap-2 cursor-pointer">
-                                    <Sunrise className="h-4 w-4" />
-                                    شیفت صبح
-                                </Label>
-                            </div>
-                            <div className="flex items-center space-x-2 space-x-reverse">
-                                <RadioGroupItem value="evening" id="evening" />
-                                <Label htmlFor="evening" className="flex items-center gap-2 cursor-pointer">
-                                    <Sunset className="h-4 w-4" />
-                                    شیفت عصر
-                                </Label>
-                            </div>
-                        </RadioGroup>
-                    </div>
+                    <ShiftTypeSelector value={shiftType} onChange={setShiftType} />
 
                     <div className="space-y-2">
                         <Label htmlFor="openingCash">موجودی اولیه صندوق (تومان)</Label>

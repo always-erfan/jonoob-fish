@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/libs/utils'
 
-export const settingsInputClass =
-    'h-10 rounded-xl border-border bg-secondary/30 text-sm transition-colors focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-0'
+export { SettingsField } from './components/SettingsField'
+export { settingsInputClass } from './settingsStyles'
 
 interface SettingsSectionProps {
     icon: LucideIcon
@@ -49,39 +49,5 @@ export function SettingsSection({
             </header>
             <div className={cn('px-4 py-4 md:px-5 md:py-5', bodyClassName)}>{children}</div>
         </section>
-    )
-}
-
-interface SettingsFieldProps {
-    label: string
-    htmlFor?: string
-    hint?: string
-    icon?: LucideIcon
-    children: ReactNode
-    className?: string
-}
-
-export function SettingsField({
-    label,
-    htmlFor,
-    hint,
-    icon: Icon,
-    children,
-    className,
-}: SettingsFieldProps) {
-    return (
-        <div className={cn('space-y-2', className)}>
-            <div className="flex items-center justify-between gap-2">
-                <label
-                    htmlFor={htmlFor}
-                    className="flex items-center gap-1.5 text-[12px] font-medium text-foreground"
-                >
-                    {Icon && <Icon className="h-3.5 w-3.5 text-muted-foreground" />}
-                    {label}
-                </label>
-                {hint && <span className="text-[10px] text-muted-foreground">{hint}</span>}
-            </div>
-            {children}
-        </div>
     )
 }
