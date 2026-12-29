@@ -269,6 +269,9 @@ export interface ReportsApi {
       }>
     >
   >
+  exportShiftReportPdf(
+    defaultFileName?: string
+  ): Promise<ServiceResult<{ filepath: string }>>
 }
 
 export interface ScaleApi {

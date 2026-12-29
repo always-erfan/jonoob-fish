@@ -193,7 +193,9 @@ const api = {
     getSalesByDateRange: (startDate: string, endDate: string) =>
       ipcRenderer.invoke('reports:getSalesByDateRange', startDate, endDate),
     getTopSellingProducts: (startDate?: string, endDate?: string, limit?: number) =>
-      ipcRenderer.invoke('reports:getTopSellingProducts', startDate, endDate, limit)
+      ipcRenderer.invoke('reports:getTopSellingProducts', startDate, endDate, limit),
+    exportShiftReportPdf: (defaultFileName?: string) =>
+      ipcRenderer.invoke('reports:exportShiftReportPdf', defaultFileName)
   },
   scale: {
     getStatus: () => ipcRenderer.invoke('scale:getStatus'),

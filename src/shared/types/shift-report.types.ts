@@ -163,6 +163,23 @@ export interface ShiftReport {
     total_quantity: number
     total_sales: number
   }>
+  credit_sales_items: Array<{
+    invoice_id: number
+    invoice_number: string
+    customer_name: string
+    sale_type: string
+    credit_amount: number
+    remaining_credit: number
+    total: number
+    created_at: string
+  }>
+  expense_items: Array<{
+    id: number
+    description: string
+    category: string | null
+    amount: number
+    created_at: string
+  }>
   notes: string | null
 }
 

@@ -15,6 +15,7 @@ import { logger } from '@/utils/logger'
 import {
     FileText,
     Printer,
+    Download,
     Calculator,
     TrendingDown,
     TrendingUp,
@@ -22,6 +23,7 @@ import {
     RotateCcw,
     HandCoins,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import type { ShiftReport, Shift, GenerateShiftReportInput } from 'src/shared/types'
 import { PrintReport } from './PrintReport'
 import { formatJalali } from '@/libs/jalali'
@@ -41,6 +43,7 @@ export default function ReportsPage() {
     const [scaleAmount, setScaleAmount] = useState<string>('')
     const [actualCash, setActualCash] = useState<string>('')
     const [isLoading, setIsLoading] = useState(false)
+    const [isExportingPdf, setIsExportingPdf] = useState(false)
 
     useEffect(() => {
         loadShifts()
@@ -139,6 +142,22 @@ export default function ReportsPage() {
         window.print()
     }
 
+    const handleExportPdf = async () => {
+        if (!report || isExportingPdf) return
+        setIsExportingPdf(true)
+        try {
+            const date = formatJalali(report.start_time).replace(/\//g, '-')
+            const filepath = await reportService.exportShiftReportPdf(
+                `گزارش-روزانه-صندوق-${date}.pdf`
+            )
+            if (filepath) {
+                toast.success('خروجی PDF با موفقیت ذخیره شد')
+            }
+        } finally {
+            setIsExportingPdf(false)
+        }
+    }
+
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('fa-IR').format(price)
     }
@@ -175,10 +194,20 @@ export default function ReportsPage() {
                         <p className="text-muted-foreground">مشاهده و چاپ گزارش‌های شیفت</p>
                     </div>
                     {report && (
-                        <Button onClick={handlePrint}>
-                            <Printer className="ml-2 h-4 w-4" />
-                            چاپ گزارش
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={handleExportPdf}
+                                disabled={isExportingPdf}
+                            >
+                                <Download className="ml-2 h-4 w-4" />
+                                {isExportingPdf ? 'در حال خروجی...' : 'خروجی PDF'}
+                            </Button>
+                            <Button onClick={handlePrint}>
+                                <Printer className="ml-2 h-4 w-4" />
+                                چاپ گزارش
+                            </Button>
+                        </div>
                     )}
                 </div>
 

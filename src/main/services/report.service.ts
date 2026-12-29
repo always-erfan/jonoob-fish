@@ -33,8 +33,10 @@ export class ReportService {
       }
 
       const allPayments: Payment[] = []
+      const paymentsByInvoice = new Map<number, Payment[]>()
       for (const invoice of completedInvoices) {
         const payments = models.payment!.findByInvoice(invoice.id!)
+        paymentsByInvoice.set(invoice.id!, payments)
         allPayments.push(...payments)
       }
 
@@ -237,6 +239,38 @@ export class ReportService {
       )
       const salesByProductResult = this.getShiftSalesByProduct(input.shift_id)
       const salesByProduct = salesByProductResult.success ? salesByProductResult.data : []
+
+      const creditSalesItems = completedInvoices.flatMap((invoice) => {
+        const invoicePayments = paymentsByInvoice.get(invoice.id!) ?? []
+        const creditAmount = invoicePayments
+          .filter(isCreditPayment)
+          .reduce((sum, payment) => sum + payment.amount, 0)
+        if (creditAmount <= 0) return []
+        const customer = invoice.customer_id
+          ? models.customer!.findById(invoice.customer_id)
+          : undefined
+        return [
+          {
+            invoice_id: invoice.id!,
+            invoice_number: invoice.invoice_number,
+            customer_name: customer?.name ?? 'مشتری متفرقه',
+            sale_type: invoice.sale_type ?? 'normal',
+            credit_amount: creditAmount,
+            remaining_credit: invoice.remaining_credit ?? 0,
+            total: invoice.total,
+            created_at: invoice.created_at ?? new Date().toISOString()
+          }
+        ]
+      })
+
+      const expenseItems = expenses.map((expense) => ({
+        id: expense.id!,
+        description: expense.description,
+        category: expense.category ?? null,
+        amount: expense.amount,
+        created_at: expense.created_at ?? new Date().toISOString()
+      }))
+
       const report: ShiftReport = {
         shift_id: shift.id!,
         user_id: shift.user_id,
@@ -325,6 +359,8 @@ export class ReportService {
           count: settlementPayments.length,
           payments: settlementPayments
         },
+        credit_sales_items: creditSalesItems,
+        expense_items: expenseItems,
         tip_summary: {
           collected_total: tipCollectedTotal,
           collected_cash: tipCollectedCash,
