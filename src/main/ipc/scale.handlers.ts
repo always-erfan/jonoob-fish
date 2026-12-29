@@ -67,6 +67,7 @@
 
 import { ipcMain, BrowserWindow } from 'electron'
 import { scaleService } from '../services/scale.service'
+import { settingService } from '../services/setting.service'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../../shared/types'
 
 let mainWindow: BrowserWindow | null = null
@@ -76,6 +77,11 @@ export const setMainWindow = (win: BrowserWindow): void => {
 }
 
 export const registerScaleHandlers = (): void => {
+  const savedSettings = settingService.getScaleSettings()
+  if (savedSettings.success && savedSettings.data) {
+    scaleService.setConfig(savedSettings.data)
+  }
+
   // Register listeners to forward events to renderer
   scaleService.onWeightChange((data: ScaleWeightData) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -114,8 +120,26 @@ export const registerScaleHandlers = (): void => {
   })
 
   ipcMain.handle('scale:setConfig', (_event, config: ScaleConfig) => {
-    scaleService.setConfig(config)
+    const saved = settingService.setScaleSettings(config)
+    if (!saved.success) return saved
+
+    const normalized = settingService.getScaleSettings()
+    if (normalized.success && normalized.data) {
+      scaleService.setConfig(normalized.data)
+    }
+
     return { success: true }
+  })
+
+  ipcMain.handle('scale:listPorts', async () => {
+    try {
+      return { success: true, data: await scaleService.listPorts() }
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to list serial ports'
+      }
+    }
   })
 
   ipcMain.handle('scale:isSimulatorMode', () => {

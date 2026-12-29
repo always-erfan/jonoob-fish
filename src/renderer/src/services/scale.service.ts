@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { logger } from '@/utils/logger'
-import type { ScaleConfig, ScaleStatus, ScaleWeightData } from 'src/shared/types'
+import type { ScaleConfig, ScalePortInfo, ScaleStatus, ScaleWeightData } from 'src/shared/types'
 
 export const scaleService = {
     async connect(): Promise<boolean> {
@@ -41,13 +41,34 @@ export const scaleService = {
         }
     },
 
-    async setConfig(config: ScaleConfig): Promise<boolean> {
+    async getConfig(): Promise<ScaleConfig | null> {
         try {
-            const result = await window.api.scale.setConfig(config)
-            return result.success
+            const result = await window.api.scale.getConfig()
+            if (!result.success) return null
+            return result.data || null
+        } catch (error) {
+            logger.error('Failed to get scale config', error)
+            return null
+        }
+    },
+
+    async setConfig(config: ScaleConfig): Promise<{ success: boolean; error?: string }> {
+        try {
+            return await window.api.scale.setConfig(config)
         } catch (error) {
             logger.error('Failed to set scale config', error)
-            return false
+            return { success: false, error: 'خطا در ذخیره تنظیمات ترازو' }
+        }
+    },
+
+    async listPorts(): Promise<ScalePortInfo[]> {
+        try {
+            const result = await window.api.scale.listPorts()
+            if (!result.success) return []
+            return result.data || []
+        } catch (error) {
+            logger.error('Failed to list scale ports', error)
+            return []
         }
     },
 

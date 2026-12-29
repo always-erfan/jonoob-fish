@@ -189,7 +189,7 @@ src/main/services/scale/
 - Stability is calculated from the last five consecutive readings. The POS page uses the live reading regardless of stability; stability is informational only.
 - Scale readings are interpreted as grams. When a product is priced per kilogram, the renderer converts grams to kilograms before storing the cart quantity, so invoice totals and stock deductions remain correct.
 - The simulator generates changes in memory and never touches a physical port.
-- Default configuration is simulator mode, port `AUTO`, and 9600 baud. Configuration is held in the main process for the current session.
+- Default configuration is real mode, port `AUTO`, and 9600 baud. Scale settings are persisted in the local `settings` table and can be changed from the Settings page.
 
 ### Serial Device Notes
 
@@ -270,7 +270,7 @@ The preload script exposes the following namespaces on `window.api`:
 | `payments`           | `getByInvoice`, `getTotalByMethod`, `getTotalByBankCard`                                 |
 | `inventoryMovements` | `getByProduct`, `getByType`, `getNetMovement`                                            |
 | `reports`            | `generateShiftReport`, `getDailySummary`, `getSalesByDateRange`, `getTopSellingProducts` |
-| `scale`              | `connect`, `disconnect`, `getStatus`, `onWeightChange`                                   |
+| `scale`              | `connect`, `disconnect`, `getStatus`, `getConfig`, `setConfig`, `listPorts`, `onWeightChange` |
 | `settings`           | `getStoreSettings`, `setStoreSettings`, `get`, `set`                                     |
 | `backup`             | `create`, `list`, `restore`, `delete`, `download`, `export`                              |
 | `credit`             | `getCreditInvoices`, `getCustomerLedger`, `receivePayment`, `getSettlementsByShift`      |

@@ -10,6 +10,7 @@ import { SerialPort } from 'serialport'
 import type {
   ScaleStatus,
   ScaleConfig,
+  ScalePortInfo,
   ScaleWeightData
 } from '../../shared/types'
 
@@ -38,6 +39,17 @@ export class ScaleService {
 
   getConfig(): ScaleConfig {
     return { ...this.config }
+  }
+
+  async listPorts(): Promise<ScalePortInfo[]> {
+    const ports = await SerialPort.list()
+
+    return ports.map((port) => ({
+      path: port.path,
+      manufacturer: port.manufacturer,
+      vendorId: port.vendorId,
+      productId: port.productId
+    }))
   }
 
   /**

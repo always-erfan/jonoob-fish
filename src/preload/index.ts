@@ -205,6 +205,7 @@ const api = {
     isStable: () => ipcRenderer.invoke('scale:isStable'),
     getConfig: () => ipcRenderer.invoke('scale:getConfig'),
     setConfig: (config: ScaleConfig) => ipcRenderer.invoke('scale:setConfig', config),
+    listPorts: () => ipcRenderer.invoke('scale:listPorts'),
     isSimulatorMode: () => ipcRenderer.invoke('scale:isSimulatorMode'),
 
     // Simulator methods

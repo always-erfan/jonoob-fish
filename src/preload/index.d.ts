@@ -55,7 +55,7 @@ import type {
   SettleTipInput,
   TipOverview
 } from '../shared/types'
-import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
+import type { ScaleConfig, ScalePortInfo, ScaleStatus, ScaleWeightData } from '../shared/types'
 
 export interface ServiceResult<T = void> {
   success: boolean
@@ -282,6 +282,7 @@ export interface ScaleApi {
   isStable(): Promise<ServiceResult<{ stable: boolean }>>
   getConfig(): Promise<ServiceResult<ScaleConfig>>
   setConfig(config: ScaleConfig): Promise<ServiceResult>
+  listPorts(): Promise<ServiceResult<ScalePortInfo[]>>
   isSimulatorMode(): Promise<ServiceResult<{ isSimulator: boolean }>>
 
   // Simulator methods
