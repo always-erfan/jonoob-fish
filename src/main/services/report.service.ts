@@ -33,8 +33,10 @@ export class ReportService {
       }
 
       const allPayments: Payment[] = []
+      const paymentsByInvoice = new Map<number, Payment[]>()
       for (const invoice of completedInvoices) {
         const payments = models.payment!.findByInvoice(invoice.id!)
+        paymentsByInvoice.set(invoice.id!, payments)
         allPayments.push(...payments)
       }
 
@@ -104,9 +106,32 @@ export class ReportService {
         else settlementOtherTotal += settlement.amount
       }
 
+      const shiftTips = models.tip!.findByShift(input.shift_id)
+      const shiftTipPayouts = models.tip!.findPayoutsByShift(input.shift_id)
+      const tipCollectedTotal = shiftTips.reduce((sum, tip) => sum + tip.amount, 0)
+      const tipCollectedCash = shiftTips
+        .filter((tip) => tip.method === 'cash')
+        .reduce((sum, tip) => sum + tip.amount, 0)
+      const tipCollectedCard = shiftTips
+        .filter((tip) => tip.method === 'card')
+        .reduce((sum, tip) => sum + tip.amount, 0)
+      const tipPaidFromPrevious = shiftTipPayouts
+        .filter((payout) => payout.tip_shift_id !== input.shift_id)
+        .reduce((sum, payout) => sum + payout.amount, 0)
+      const tipPaidFromCurrent = shiftTipPayouts
+        .filter((payout) => payout.tip_shift_id === input.shift_id)
+        .reduce((sum, payout) => sum + payout.amount, 0)
+      const tipPaidTotal = tipPaidFromCurrent + tipPaidFromPrevious
+
       const bankCardTransactions = [
         ...cardPayments,
-        ...settlementPayments.filter((payment) => payment.method === 'card')
+        ...settlementPayments.filter((payment) => payment.method === 'card'),
+        ...shiftTips
+          .filter((tip) => tip.method === 'card')
+          .map((tip) => ({
+            amount: tip.amount,
+            bank_card_id: tip.bank_card_id ?? null
+          }))
       ]
 
       const bankCardSummary: ShiftReportBankCardSummary[] = []
@@ -184,7 +209,7 @@ export class ReportService {
       const voidedWeightedReturns = voidedBreakdown.weighted_net
       const nonWeightedSales = completedBreakdown.non_weighted_net
 
-      const cardDeductions = cardTotal + settlementCardTotal
+      const cardDeductions = cardTotal + settlementCardTotal + tipCollectedCard
       const transferDeductions = transferTotal + settlementTransferTotal
       const mixedDeductions = mixedTotal + settlementOtherTotal
       const checkDeductions = checkTotal + clearedCheckTotal
@@ -197,10 +222,12 @@ export class ReportService {
         voidedWeightedReturns +
         totalExpenses +
         creditTotal +
-        weightedDiscounts
+        weightedDiscounts +
+        tipPaidTotal
       const afterDeductions = totalScaleAmount - deductions
 
-      const additions = miscSales + totalSettlements + nonPrintedSales + nonWeightedSales
+      const additions =
+        miscSales + totalSettlements + nonPrintedSales + nonWeightedSales + tipCollectedTotal
       const cashFromCashier = afterDeductions + additions
 
       const actualCash = input.actual_cash ?? shift.closing_cash ?? null
@@ -212,6 +239,41 @@ export class ReportService {
       )
       const salesByProductResult = this.getShiftSalesByProduct(input.shift_id)
       const salesByProduct = salesByProductResult.success ? salesByProductResult.data : []
+      const nonWeightedSalesItems = models.invoiceItem!.getNonWeightedSalesItemsByShift(
+        input.shift_id
+      )
+
+      const creditSalesItems = completedInvoices.flatMap((invoice) => {
+        const invoicePayments = paymentsByInvoice.get(invoice.id!) ?? []
+        const creditAmount = invoicePayments
+          .filter(isCreditPayment)
+          .reduce((sum, payment) => sum + payment.amount, 0)
+        if (creditAmount <= 0) return []
+        const customer = invoice.customer_id
+          ? models.customer!.findById(invoice.customer_id)
+          : undefined
+        return [
+          {
+            invoice_id: invoice.id!,
+            invoice_number: invoice.invoice_number,
+            customer_name: customer?.name ?? 'مشتری متفرقه',
+            sale_type: invoice.sale_type ?? 'normal',
+            credit_amount: creditAmount,
+            remaining_credit: invoice.remaining_credit ?? 0,
+            total: invoice.total,
+            created_at: invoice.created_at ?? new Date().toISOString()
+          }
+        ]
+      })
+
+      const expenseItems = expenses.map((expense) => ({
+        id: expense.id!,
+        description: expense.description,
+        category: expense.category ?? null,
+        amount: expense.amount,
+        created_at: expense.created_at ?? new Date().toISOString()
+      }))
+
       const report: ShiftReport = {
         shift_id: shift.id!,
         user_id: shift.user_id,
@@ -229,6 +291,7 @@ export class ReportService {
         },
         // @ts-expect-error
         sales_by_product: salesByProduct,
+        non_weighted_sales_items: nonWeightedSalesItems,
         payment_summary: {
           cash: { method: 'cash', total: cashTotal, count: cashPayments.length },
           card: { method: 'card', total: cardTotal, count: cardPayments.length },
@@ -255,7 +318,9 @@ export class ReportService {
         },
         cash_reconciliation: {
           opening_cash: shift.opening_cash,
-          cash_received: cashTotal + settlementCashTotal,
+          cash_received: cashTotal + settlementCashTotal + tipCollectedCash,
+          // Note: expected_cash also accounts for card/check/credit deductions,
+          // expenses, additions and tip payouts; see scale_breakdown for the full formula.
           cash_expenses: totalExpenses,
           expected_cash: expectedCash,
           actual_cash: actualCash,
@@ -277,7 +342,9 @@ export class ReportService {
             voided_invoices: voidedWeightedReturns,
             expenses: totalExpenses,
             credit_sales: creditTotal,
-            discounts: weightedDiscounts
+            discounts: weightedDiscounts,
+            tips_paid: tipPaidFromCurrent,
+            previous_tips_paid: tipPaidFromPrevious
           },
           total_deductions: deductions,
           after_deductions: afterDeductions,
@@ -285,7 +352,8 @@ export class ReportService {
             miscellaneous_sales: miscSales,
             settlements: totalSettlements,
             non_printed_sales: nonPrintedSales,
-            non_weighted_sales: nonWeightedSales
+            non_weighted_sales: nonWeightedSales,
+            tips_collected: tipCollectedTotal
           },
           total_additions: additions,
           cash_from_cashier: cashFromCashier
@@ -294,6 +362,36 @@ export class ReportService {
           total_amount: totalSettlements,
           count: settlementPayments.length,
           payments: settlementPayments
+        },
+        credit_sales_items: creditSalesItems,
+        expense_items: expenseItems,
+        tip_summary: {
+          collected_total: tipCollectedTotal,
+          collected_cash: tipCollectedCash,
+          collected_card: tipCollectedCard,
+          paid_total: tipPaidTotal,
+          paid_from_previous: tipPaidFromPrevious,
+          collected_items: shiftTips.map((tip) => ({
+            tip_id: tip.id!,
+            employee_name: tip.employee_name,
+            amount: tip.amount,
+            method: tip.method,
+            invoice_id: tip.invoice_id ?? null,
+            invoice_number: tip.invoice_number ?? null,
+            bank_card_id: tip.bank_card_id ?? null,
+            note: tip.note ?? null,
+            created_at: tip.created_at ?? new Date().toISOString()
+          })),
+          payout_items: shiftTipPayouts.map((payout) => ({
+            payout_id: payout.id!,
+            tip_id: payout.tip_id,
+            employee_name: payout.employee_name,
+            amount: payout.amount,
+            is_previous_shift: payout.tip_shift_id !== input.shift_id,
+            invoice_number: payout.invoice_number ?? null,
+            note: payout.note ?? null,
+            created_at: payout.created_at ?? new Date().toISOString()
+          }))
         },
         notes: input.notes ?? null
       }

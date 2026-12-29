@@ -18,7 +18,8 @@ import {
   SettingModel,
   CustomerTransactionModel,
   InvoiceCreditPaymentModel,
-  CheckModel
+  CheckModel,
+  TipModel
 } from './models'
 
 const getDbPath = (): string => {
@@ -54,6 +55,7 @@ export const models = {
   customerTransaction: null as CustomerTransactionModel | null,
   invoiceCreditPayment: null as InvoiceCreditPaymentModel | null,
   check: null as CheckModel | null,
+  tip: null as TipModel | null,
 }
 
 export const initDatabase = (): void => {
@@ -75,6 +77,7 @@ export const initDatabase = (): void => {
   models.customerTransaction = new CustomerTransactionModel(database)
   models.invoiceCreditPayment = new InvoiceCreditPaymentModel(database)
   models.check = new CheckModel(database)
+  models.tip = new TipModel(database)
 
   // Create tables in order (respecting foreign keys)
   models.user.createTable()
@@ -93,6 +96,7 @@ export const initDatabase = (): void => {
   models.customerTransaction.createTable()
   models.invoiceCreditPayment.createTable()
   models.check.createTable()
+  models.tip.createTable()
 
   import('../services/setting.service').then(({ settingService }) => {
     settingService.initDefaults()

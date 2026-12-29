@@ -28,6 +28,9 @@ export const registerInvoiceHandlers = (): void => {
     invoiceService.complete(data)
   )
   ipcMain.handle('invoices:void', (_event, data: VoidInvoiceData) => invoiceService.void(data))
+  ipcMain.handle('invoices:delete', (_event, invoiceId: number) =>
+    invoiceService.delete(invoiceId)
+  )
   ipcMain.handle('invoices:update', (_event, data: UpdateInvoiceInput) => invoiceService.update(data))
   ipcMain.handle('invoices:getShiftTotals', (_event, shiftId: number) =>
     invoiceService.getShiftTotals(shiftId)

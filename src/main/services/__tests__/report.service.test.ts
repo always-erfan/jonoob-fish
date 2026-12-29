@@ -323,6 +323,24 @@ describe('ReportService.calculateScaleBreakdown', () => {
     expect(report.payment_summary.cash.total).toBe(135500)
     expect(report.payment_summary.card.total).toBe(150000)
     expect(report.payment_summary.total_received).toBe(285500)
+
+    expect(report.expense_items).toHaveLength(1)
+    expect(report.expense_items[0]).toMatchObject({
+      description: 'کرایه حمل',
+      category: 'transport',
+      amount: 20000
+    })
+    expect(report.credit_sales_items).toEqual([])
+
+    expect(report.non_weighted_sales_items).toEqual([
+      {
+        product_id: pieceProductId,
+        product_name: 'نان',
+        unit: 'piece',
+        total_quantity: 1,
+        total_sales: 50000
+      }
+    ])
   })
 
   it('deducts weighted voided invoices without double counting cash', () => {
@@ -493,6 +511,17 @@ describe('ReportService.calculateScaleBreakdown', () => {
     expect(report.payment_summary.credit.total).toBe(60000)
     expect(report.payment_summary.transfer.total).toBe(40000)
     expect(report.payment_summary.total_received).toBe(40000)
+
+    expect(report.credit_sales_items).toHaveLength(1)
+    expect(report.credit_sales_items[0]).toMatchObject({
+      invoice_id: invoice.id,
+      invoice_number: invoice.invoice_number,
+      customer_name: 'مشتری نسیه',
+      sale_type: 'normal',
+      credit_amount: 60000,
+      remaining_credit: 60000,
+      total: 100000
+    })
   })
 
   it('records check sales and counts cleared checks in shift settlements and additions', () => {

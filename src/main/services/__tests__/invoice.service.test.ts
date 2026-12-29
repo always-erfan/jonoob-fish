@@ -16,6 +16,7 @@ vi.mock('electron', () => ({
 import { initDatabase, getDatabase, closeDatabase, seedDefaultData, models } from '../../database'
 import { invoiceService } from '../invoice.service'
 import { customerService } from '../customer.service'
+import { reportService } from '../report.service'
 
 let userId: number
 let shiftId: number
@@ -64,6 +65,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   getDatabase().exec(`
+    DELETE FROM tip_payouts;
+    DELETE FROM tips;
     DELETE FROM checks;
     DELETE FROM invoice_credit_payments;
     DELETE FROM customer_transactions;
@@ -124,6 +127,14 @@ function createCompletedInvoice(options: {
   }>
   saleType?: 'normal' | 'miscellaneous' | 'non_printed'
   createdAt?: string
+  tips?: Array<{
+    employee_name: string
+    amount: number
+    method: 'cash' | 'card'
+    bank_card_id?: number | null
+    note?: string | null
+    pay_immediately?: boolean
+  }>
 }): { id: number; invoiceNumber: string } {
   const created = models.invoice!.create({
     shift_id: shiftId,
@@ -159,7 +170,8 @@ function createCompletedInvoice(options: {
       is_credit: payment.isCredit ?? 0,
       payment_purpose: 'new_invoice',
       check: payment.check
-    }))
+    })),
+    tips: options.tips
   })
   expect(completed.success).toBe(true)
 
@@ -646,6 +658,247 @@ describe('InvoiceService update', () => {
       payments: [{ amount: 20000, method: 'cash' }]
     })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('InvoiceService delete', () => {
+  it('deletes draft invoices without changing stock', () => {
+    const created = models.invoice!.create({
+      shift_id: shiftId,
+      user_id: userId
+    })
+    models.invoiceItem!.create({
+      invoice_id: created.id,
+      product_id: fishProductId,
+      product_name: 'ماهی قزل‌آلا',
+      quantity: 2,
+      unit_price: 100000,
+      discount: 0,
+      total: 200000
+    })
+
+    const result = invoiceService.delete(created.id)
+    expect(result.success).toBe(true)
+    expect(models.invoice!.findById(created.id)).toBeUndefined()
+    expect(models.invoiceItem!.findByInvoice(created.id)).toHaveLength(0)
+    expect(models.product!.getStock(fishProductId)).toBe(20)
+  })
+
+  it('deletes completed invoices and reverses stock, payments, checks and reports', () => {
+    const customerId = createCustomer('مشتری حذف', '09120000030')
+    const created = createCompletedInvoice({
+      customerId,
+      items: [
+        {
+          productId: fishProductId,
+          productName: 'ماهی قزل‌آلا',
+          quantity: 2,
+          unitPrice: 100000,
+          discount: 0
+        }
+      ],
+      payments: [
+        { amount: 150000, method: 'cash' },
+        {
+          amount: 50000,
+          method: 'check',
+          check: {
+            check_number: 'CHK-DEL-1',
+            bank_name: 'ملی',
+            registered_date: '2026-02-01',
+            due_date: '2026-02-20'
+          }
+        }
+      ]
+    })
+    expect(models.product!.getStock(fishProductId)).toBe(18)
+    expect(models.check!.findByInvoice(created.id)).toHaveLength(1)
+    expect(reportService.generateShiftReport({ shift_id: shiftId }).data?.sales_summary.net_sales).toBe(
+      200000
+    )
+
+    const result = invoiceService.delete(created.id)
+    expect(result.success).toBe(true)
+    expect(invoiceService.getDetails(created.id).success).toBe(false)
+    expect(models.invoiceItem!.findByInvoice(created.id)).toHaveLength(0)
+    expect(models.payment!.findByInvoice(created.id)).toHaveLength(0)
+    expect(models.check!.findByInvoice(created.id)).toHaveLength(0)
+    expect(models.product!.getStock(fishProductId)).toBe(20)
+
+    const movements = models.inventoryMovement!.findByProduct(fishProductId)
+    expect(
+      movements.some((movement) => movement.type === 'return' && movement.quantity === 2)
+    ).toBe(true)
+    const report = reportService.generateShiftReport({ shift_id: shiftId }).data!
+    expect(report.sales_summary.net_sales).toBe(0)
+    expect(report.payment_summary.total_received).toBe(0)
+    expect(report.check_summary.total_check_sales).toBe(0)
+    const logs = models.activityLog!.findByShift(shiftId)
+    expect(logs.some((log) => log.action === 'DELETE_INVOICE')).toBe(true)
+  })
+
+  it('deletes credit invoices and reverses the customer credit balance', () => {
+    const customerId = createCustomer('مشتری نسیه حذف', '09120000031')
+    const created = createCompletedInvoice({
+      customerId,
+      items: [
+        {
+          productId: fishProductId,
+          productName: 'ماهی قزل‌آلا',
+          quantity: 1,
+          unitPrice: 100000,
+          discount: 0
+        }
+      ],
+      payments: [
+        { amount: 40000, method: 'cash' },
+        { amount: 60000, method: 'credit', isCredit: 1 }
+      ]
+    })
+    expect(models.customer!.findById(customerId)?.credit).toBe(60000)
+
+    const result = invoiceService.delete(created.id)
+    expect(result.success).toBe(true)
+    expect(models.customer!.findById(customerId)?.credit).toBe(0)
+    expect(models.customerTransaction!.findByInvoice(created.id)).toHaveLength(0)
+    expect(
+      models
+        .customerTransaction!.findAll()
+        .some((tx) => tx.type === 'manual_adjustment' && tx.amount === -60000)
+    ).toBe(true)
+    expect(models.product!.getStock(fishProductId)).toBe(20)
+  })
+
+  it('blocks deleting invoices with settled credit or cleared checks', () => {
+    const customerId = createCustomer('مشتری محدودیت حذف', '09120000032')
+    const creditInvoice = createCompletedInvoice({
+      customerId,
+      items: [
+        {
+          productId: fishProductId,
+          productName: 'ماهی قزل‌آلا',
+          quantity: 1,
+          unitPrice: 100000,
+          discount: 0
+        }
+      ],
+      payments: [{ amount: 100000, method: 'credit', isCredit: 1 }]
+    })
+    const settlementPaymentId = models.payment!.create({
+      invoice_id: null,
+      customer_id: customerId,
+      amount: 30000,
+      method: 'card',
+      bank_card_id: bankCardId,
+      is_credit: 0,
+      payment_purpose: 'credit_settlement'
+    })
+    models.invoiceCreditPayment!.create({
+      invoice_id: creditInvoice.id,
+      payment_id: settlementPaymentId,
+      amount: 30000
+    })
+    models.invoice!.updateCreditStatus(creditInvoice.id, 30000)
+    models.customer!.updateCredit(customerId, -30000)
+
+    const creditDelete = invoiceService.delete(creditInvoice.id)
+    expect(creditDelete.success).toBe(false)
+    expect(creditDelete.error).toContain('تسویه نسیه')
+    expect(models.invoice!.findById(creditInvoice.id)).toBeDefined()
+    expect(models.product!.getStock(fishProductId)).toBe(19)
+
+    const checkInvoice = createCompletedInvoice({
+      customerId,
+      items: [
+        {
+          productId: breadProductId,
+          productName: 'نان',
+          quantity: 2,
+          unitPrice: 20000,
+          discount: 0
+        }
+      ],
+      payments: [
+        {
+          amount: 40000,
+          method: 'check',
+          check: {
+            check_number: 'CHK-DEL-2',
+            registered_date: '2026-02-01',
+            due_date: '2026-02-20'
+          }
+        }
+      ]
+    })
+    const check = models.check!.findByInvoice(checkInvoice.id)[0]
+    models.check!.updateById(check.id!, {
+      status: 'cleared',
+      cleared_at: new Date().toISOString(),
+      cleared_shift_id: shiftId
+    })
+
+    const checkDelete = invoiceService.delete(checkInvoice.id)
+    expect(checkDelete.success).toBe(false)
+    expect(checkDelete.error).toContain('چک وصول‌شده')
+    expect(models.invoice!.findById(checkInvoice.id)).toBeDefined()
+    expect(models.check!.findByInvoice(checkInvoice.id)).toHaveLength(1)
+    expect(models.product!.getStock(breadProductId)).toBe(48)
+  })
+
+  it('deletes tips linked to an invoice and updates the shift report', () => {
+    const created = createCompletedInvoice({
+      items: [
+        {
+          productId: breadProductId,
+          productName: 'نان',
+          quantity: 2,
+          unitPrice: 20000,
+          discount: 0
+        }
+      ],
+      payments: [{ amount: 40000, method: 'cash' }],
+      tips: [
+        {
+          employee_name: 'علی',
+          amount: 20000,
+          method: 'cash',
+          pay_immediately: false
+        },
+        {
+          employee_name: 'سارا',
+          amount: 5000,
+          method: 'cash',
+          pay_immediately: true
+        }
+      ]
+    })
+    expect(models.tip!.findAll()).toHaveLength(2)
+    expect(models.tip!.findAllPayouts()).toHaveLength(1)
+    const before = reportService.generateShiftReport({ shift_id: shiftId }).data!
+    expect(before.scale_breakdown.additions.tips_collected).toBe(25000)
+    expect(before.scale_breakdown.deductions.tips_paid).toBe(5000)
+
+    const result = invoiceService.delete(created.id)
+    expect(result.success).toBe(true)
+    expect(models.tip!.findAll()).toHaveLength(0)
+    expect(models.tip!.findAllPayouts()).toHaveLength(0)
+    expect(models.tip!.getOutstandingTotal()).toBe(0)
+    const after = reportService.generateShiftReport({ shift_id: shiftId }).data!
+    expect(after.scale_breakdown.additions.tips_collected).toBe(0)
+    expect(after.scale_breakdown.deductions.tips_paid).toBe(0)
+    expect(after.tip_summary.collected_total).toBe(0)
+  })
+
+  it('generates a unique invoice number after deleting a middle invoice', () => {
+    const first = models.invoice!.create({ shift_id: shiftId, user_id: userId })
+    const second = models.invoice!.create({ shift_id: shiftId, user_id: userId })
+    const third = models.invoice!.create({ shift_id: shiftId, user_id: userId })
+
+    expect(invoiceService.delete(second.id).success).toBe(true)
+    const fourth = models.invoice!.create({ shift_id: shiftId, user_id: userId })
+    expect(fourth.id).not.toBe(third.id)
+    expect(fourth.invoice_number).not.toBe(first.invoice_number)
+    expect(fourth.invoice_number).not.toBe(third.invoice_number)
   })
 })
 

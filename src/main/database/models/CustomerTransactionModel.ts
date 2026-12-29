@@ -150,4 +150,15 @@ export class CustomerTransactionModel extends BaseModel {
     deleteById(id: number): void {
         this._delete(id)
     }
+
+    deleteByInvoice(invoiceId: number): void {
+        this._rawExecute(
+            `
+      DELETE FROM customer_transactions
+      WHERE reference_invoice_id = ?
+        OR reference_payment_id IN (SELECT id FROM payments WHERE invoice_id = ?)
+      `,
+            [invoiceId, invoiceId]
+        )
+    }
 }

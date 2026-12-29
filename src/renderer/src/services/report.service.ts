@@ -50,4 +50,24 @@ export const reportService = {
             return []
         }
     },
+
+    async exportShiftReportPdf(defaultFileName: string): Promise<string | null> {
+        try {
+            if (typeof document !== 'undefined' && document.fonts?.ready) {
+                await document.fonts.ready
+            }
+            const result = await window.api.reports.exportShiftReportPdf(defaultFileName)
+            if (!result.success) {
+                if (result.error !== 'CANCELLED') {
+                    toast.error(result.error || 'خطا در ذخیره خروجی PDF')
+                }
+                return null
+            }
+            return result.data?.filepath ?? null
+        } catch (error) {
+            logger.error('Failed to export shift report PDF', error)
+            toast.error('خطای غیرمنتظره در ذخیره خروجی PDF')
+            return null
+        }
+    },
 }

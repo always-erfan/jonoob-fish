@@ -10,7 +10,8 @@ import type {
     InvoiceListParams,
     InvoiceListResult,
     Payment,
-    UpdateInvoiceInput
+    UpdateInvoiceInput,
+    CheckoutTipInput
 } from 'src/shared/types'
 
 interface CompleteInvoiceData {
@@ -18,6 +19,7 @@ interface CompleteInvoiceData {
     totals: CompleteInvoiceInput
     payments: CreatePaymentInput[]
     customer_credit_amount?: number
+    tips?: CheckoutTipInput[]
 }
 interface VoidInvoiceData {
     invoice_id: number
@@ -151,6 +153,22 @@ export const invoiceService = {
             return true
         } catch (error) {
             logger.error('Failed to void invoice', error)
+            return false
+        }
+    },
+
+    async delete(invoiceId: number): Promise<boolean> {
+        try {
+            const result = await window.api.invoices.delete(invoiceId)
+            if (!result.success) {
+                toast.error(result.error || 'خطا در حذف فاکتور')
+                return false
+            }
+            toast.success('فاکتور با موفقیت حذف شد')
+            return true
+        } catch (error) {
+            logger.error('Failed to delete invoice', error)
+            toast.error('خطای غیرمنتظره در حذف فاکتور')
             return false
         }
     },

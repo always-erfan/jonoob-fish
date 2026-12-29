@@ -26,7 +26,9 @@ import type {
   CreditSettlementInput,
   CheckListParams,
   CreateCheckInput,
-  UpdateCheckInput
+  UpdateCheckInput,
+  CreateTipInput,
+  SettleTipInput
 } from '../shared/types'
 import type { CompleteInvoiceData, VoidInvoiceData } from '../main/services/invoice.service'
 import type { ScaleConfig, ScaleStatus, ScaleWeightData } from '../shared/types'
@@ -149,6 +151,7 @@ const api = {
     create: (data: CreateInvoiceInput) => ipcRenderer.invoke('invoices:create', data),
     complete: (data: CompleteInvoiceData) => ipcRenderer.invoke('invoices:complete', data),
     void: (data: VoidInvoiceData) => ipcRenderer.invoke('invoices:void', data),
+    delete: (invoiceId: number) => ipcRenderer.invoke('invoices:delete', invoiceId),
     update: (data: UpdateInvoiceInput) => ipcRenderer.invoke('invoices:update', data),
     getShiftTotals: (shiftId: number) => ipcRenderer.invoke('invoices:getShiftTotals', shiftId),
     addItem: (data: CreateInvoiceItemInput) => ipcRenderer.invoke('invoices:addItem', data),
@@ -190,7 +193,9 @@ const api = {
     getSalesByDateRange: (startDate: string, endDate: string) =>
       ipcRenderer.invoke('reports:getSalesByDateRange', startDate, endDate),
     getTopSellingProducts: (startDate?: string, endDate?: string, limit?: number) =>
-      ipcRenderer.invoke('reports:getTopSellingProducts', startDate, endDate, limit)
+      ipcRenderer.invoke('reports:getTopSellingProducts', startDate, endDate, limit),
+    exportShiftReportPdf: (defaultFileName?: string) =>
+      ipcRenderer.invoke('reports:exportShiftReportPdf', defaultFileName)
   },
   scale: {
     getStatus: () => ipcRenderer.invoke('scale:getStatus'),
@@ -264,6 +269,13 @@ const api = {
     markBounced: (id: number, note?: string) =>
       ipcRenderer.invoke('checks:markBounced', id, note),
     markPending: (id: number) => ipcRenderer.invoke('checks:markPending', id)
+  },
+  tips: {
+    create: (data: CreateTipInput) => ipcRenderer.invoke('tips:create', data),
+    settle: (data: SettleTipInput) => ipcRenderer.invoke('tips:settle', data),
+    getOverview: (shiftId?: number) => ipcRenderer.invoke('tips:getOverview', shiftId),
+    getByShift: (shiftId: number) => ipcRenderer.invoke('tips:getByShift', shiftId),
+    getAll: () => ipcRenderer.invoke('tips:getAll')
   }
 }
 

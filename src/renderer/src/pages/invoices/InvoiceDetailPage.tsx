@@ -27,6 +27,16 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { invoiceService } from '@/services/invoice.service'
 import { customerService } from '@/services/customer.service'
 import { productService } from '@/services/product.service'
@@ -164,6 +174,8 @@ export function InvoiceDetailPage() {
     const [editItems, setEditItems] = useState<EditableItem[]>([])
     const [editPayments, setEditPayments] = useState<EditablePayment[]>([])
     const [isSaving, setIsSaving] = useState(false)
+    const [isDeleting, setIsDeleting] = useState(false)
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 
     const populateForm = useCallback((data: InvoiceDetail) => {
         setCustomerId(
@@ -532,6 +544,20 @@ export function InvoiceDetailPage() {
         }
     }
 
+    const handleDelete = async () => {
+        if (!detail?.invoice.id) return
+        setIsDeleting(true)
+        try {
+            const deleted = await invoiceService.delete(detail.invoice.id)
+            if (deleted) {
+                setDeleteDialogOpen(false)
+                navigate('/invoices')
+            }
+        } finally {
+            setIsDeleting(false)
+        }
+    }
+
     if (isLoading) {
         return (
             <Card>
@@ -595,12 +621,22 @@ export function InvoiceDetailPage() {
                             </Button>
                         </>
                     ) : (
-                        canEdit && (
-                            <Button onClick={handleStartEdit}>
-                                <Edit className="ml-2 h-4 w-4" />
-                                ویرایش فاکتور
+                        <>
+                            {canEdit && (
+                                <Button onClick={handleStartEdit}>
+                                    <Edit className="ml-2 h-4 w-4" />
+                                    ویرایش فاکتور
+                                </Button>
+                            )}
+                            <Button
+                                variant="destructive"
+                                onClick={() => setDeleteDialogOpen(true)}
+                                disabled={isDeleting}
+                            >
+                                <Trash2 className="ml-2 h-4 w-4" />
+                                حذف فاکتور
                             </Button>
-                        )
+                        </>
                     )}
                 </div>
             </div>
@@ -1235,6 +1271,32 @@ export function InvoiceDetailPage() {
                     </Card>
                 </>
             )}
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>حذف فاکتور {invoice.invoice_number}؟</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            فاکتور به‌طور کامل حذف می‌شود و قابل بازگشت نیست. موجودی کالا،
+                            پرداخت‌ها، چک‌های در انتظار وصول، نسیه مشتری و انعام‌های مرتبط نیز
+                            به‌صورت خودکار اصلاح می‌شوند.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>انصراف</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            disabled={isDeleting}
+                            onClick={(event) => {
+                                event.preventDefault()
+                                void handleDelete()
+                            }}
+                        >
+                            {isDeleting ? 'در حال حذف...' : 'حذف فاکتور'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

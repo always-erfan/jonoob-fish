@@ -232,13 +232,21 @@ export class InvoiceModel extends BaseModel {
 
   getNextInvoiceNumber(): string {
     const year = new Date().getFullYear()
-    const result = this._rawQueryOne<{ count: number }>(
-      `SELECT COUNT(*) as count FROM invoices WHERE invoice_number LIKE ?`,
-      [`INV-${year}-%`]
+    const prefix = `INV-${year}-`
+    const rows = this._rawQuery<{ invoice_number: string }>(
+      `SELECT invoice_number FROM invoices WHERE invoice_number LIKE ?`,
+      [`${prefix}%`]
     )
 
-    const count = (result?.count ?? 0) + 1
-    return `INV-${year}-${String(count).padStart(6, '0')}`
+    let maxSequence = 0
+    for (const row of rows) {
+      const suffix = row.invoice_number.slice(prefix.length)
+      if (!/^\d+$/.test(suffix)) continue
+      const sequence = Number(suffix)
+      if (sequence > maxSequence) maxSequence = sequence
+    }
+
+    return `${prefix}${String(maxSequence + 1).padStart(6, '0')}`
   }
 
   create(data: CreateInvoiceInput): { id: number; invoice_number: string } {
@@ -297,6 +305,10 @@ export class InvoiceModel extends BaseModel {
       notes: reason ?? '',
       updated_at: new Date().toISOString()
     })
+  }
+
+  deleteById(id: number): void {
+    this._delete(id)
   }
 
   updateById(id: number, data: Partial<Invoice>): void {

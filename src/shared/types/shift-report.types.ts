@@ -39,6 +39,10 @@ export interface ShiftReportScaleBreakdown {
     expenses: number
     credit_sales: number
     discounts: number
+    /** Payouts in this shift for tips collected during the same shift */
+    tips_paid: number
+    /** Payouts in this shift for tips collected in previous shifts (نسیه از انعام قبل) */
+    previous_tips_paid: number
   }
   total_deductions: number
   after_deductions: number
@@ -47,6 +51,7 @@ export interface ShiftReportScaleBreakdown {
     settlements: number
     non_printed_sales: number
     non_weighted_sales: number
+    tips_collected: number
   }
   total_additions: number
   cash_from_cashier: number
@@ -125,10 +130,62 @@ export interface ShiftReport {
       created_at: string
     }>
   }
+  tip_summary: {
+    collected_total: number
+    collected_cash: number
+    collected_card: number
+    paid_total: number
+    paid_from_previous: number
+    collected_items: Array<{
+      tip_id: number
+      employee_name: string
+      amount: number
+      method: string
+      invoice_id?: number | null
+      invoice_number?: string | null
+      bank_card_id?: number | null
+      note?: string | null
+      created_at: string
+    }>
+    payout_items: Array<{
+      payout_id: number
+      tip_id: number
+      employee_name: string
+      amount: number
+      is_previous_shift: boolean
+      invoice_number?: string | null
+      note?: string | null
+      created_at: string
+    }>
+  }
   sales_by_product: Array<{
     product_name: string
     total_quantity: number
     total_sales: number
+  }>
+  non_weighted_sales_items: Array<{
+    product_id: number
+    product_name: string
+    unit: string
+    total_quantity: number
+    total_sales: number
+  }>
+  credit_sales_items: Array<{
+    invoice_id: number
+    invoice_number: string
+    customer_name: string
+    sale_type: string
+    credit_amount: number
+    remaining_credit: number
+    total: number
+    created_at: string
+  }>
+  expense_items: Array<{
+    id: number
+    description: string
+    category: string | null
+    amount: number
+    created_at: string
   }>
   notes: string | null
 }

@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
     Select,
     SelectContent,
@@ -73,6 +74,11 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
         },
     ])
     const [isProcessing, setIsProcessing] = useState(false)
+    const [tipAmount, setTipAmount] = useState(0)
+    const [tipEmployee, setTipEmployee] = useState('')
+    const [tipMethod, setTipMethod] = useState<'cash' | 'card'>('cash')
+    const [tipBankCardId, setTipBankCardId] = useState<number | null>(null)
+    const [tipPaidImmediately, setTipPaidImmediately] = useState(false)
 
     useEffect(() => {
         loadBankCards()
@@ -156,6 +162,18 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
             }
         }
 
+        const normalizedTipAmount = Number.isFinite(tipAmount) ? Math.max(0, tipAmount) : 0
+        if (normalizedTipAmount > 0) {
+            if (!tipEmployee.trim()) {
+                toast.error('نام کارمند برای انعام را وارد کنید')
+                return
+            }
+            if (tipMethod === 'card' && !tipBankCardId) {
+                toast.error('برای انعام کارتی، کارت بانکی را انتخاب کنید')
+                return
+            }
+        }
+
         setIsProcessing(true)
 
         try {
@@ -223,6 +241,18 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                     total: totalAmount,
                 },
                 payments: paymentInputs,
+                tips:
+                    normalizedTipAmount > 0
+                        ? [
+                              {
+                                  employee_name: tipEmployee.trim(),
+                                  amount: normalizedTipAmount,
+                                  method: tipMethod,
+                                  bank_card_id: tipMethod === 'card' ? tipBankCardId : null,
+                                  pay_immediately: tipPaidImmediately,
+                              },
+                          ]
+                        : undefined,
             })
 
             if (completeSuccess) {
@@ -233,6 +263,11 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                 }
                 if (checkPayments.length > 0) {
                     toast.info(`چک‌ها برای ${customer?.name} در لیست چک‌ها ثبت شد`)
+                }
+                if (normalizedTipAmount > 0 && !tipPaidImmediately) {
+                    toast.info(
+                        `انعام ${formatPrice(normalizedTipAmount)} تومانی در آورده‌های شیفت ثبت و برای پرداخت به ${tipEmployee.trim()} نگهداری می‌شود`
+                    )
                 }
                 onComplete()
             }
@@ -269,9 +304,15 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                                 </div>
                             )}
                             <div className="flex justify-between font-bold border-t pt-2">
-                                <span>مبلغ قابل پرداخت:</span>
+                                <span>مبلغ فاکتور:</span>
                                 <span className="text-xl text-primary">{formatPrice(totalAmount)}</span>
                             </div>
+                            {tipAmount > 0 && (
+                                <div className="flex justify-between text-sm text-amber-700">
+                                    <span>انعام کارکنان (جدا از فاکتور):</span>
+                                    <span>+{formatPrice(tipAmount)}</span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Customer Selection */}
@@ -291,9 +332,110 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                             </Button>
                         </div>
 
+                        {/* Employee Tip */}
+                        <div className="space-y-3 rounded-lg border border-dashed border-amber-300 bg-amber-50/40 p-3">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-sm font-semibold">انعام کارکنان (اختیاری)</Label>
+                                <span className="text-[11px] text-muted-foreground">
+                                    مبلغ انعام جدا از مبلغ فاکتور دریافت می‌شود
+                                </span>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="tip-employee" className="text-xs">
+                                        نام کارمند
+                                    </Label>
+                                    <Input
+                                        id="tip-employee"
+                                        value={tipEmployee}
+                                        onChange={(e) => setTipEmployee(e.target.value)}
+                                        placeholder="مثلاً علی"
+                                        className="h-9"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="tip-amount" className="text-xs">
+                                        مبلغ انعام (تومان)
+                                    </Label>
+                                    <Input
+                                        id="tip-amount"
+                                        type="number"
+                                        min={0}
+                                        value={tipAmount || ''}
+                                        onChange={(e) => setTipAmount(Number(e.target.value))}
+                                        placeholder="۰"
+                                        className="h-9"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">روش دریافت انعام</Label>
+                                    <Select
+                                        value={tipMethod}
+                                        onValueChange={(value) =>
+                                            setTipMethod(value as 'cash' | 'card')
+                                        }
+                                        disabled={tipAmount <= 0}
+                                    >
+                                        <SelectTrigger className="h-9">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="cash">نقدی</SelectItem>
+                                            <SelectItem value="card">کارت بانکی</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            {tipAmount > 0 && tipMethod === 'card' && (
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">کارت بانکی برای انعام</Label>
+                                    <Select
+                                        value={tipBankCardId?.toString() || ''}
+                                        onValueChange={(value) =>
+                                            setTipBankCardId(Number(value))
+                                        }
+                                    >
+                                        <SelectTrigger className="h-9">
+                                            <SelectValue placeholder="انتخاب کارت" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {bankCards.map((card) => (
+                                                <SelectItem key={card.id} value={card.id!.toString()}>
+                                                    {card.bank_name} - {card.card_number.slice(-4)}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                            {tipAmount > 0 && (
+                                <div className="flex items-start gap-2">
+                                    <Checkbox
+                                        id="tip-paid-immediately"
+                                        checked={tipPaidImmediately}
+                                        onCheckedChange={(checked) =>
+                                            setTipPaidImmediately(checked === true)
+                                        }
+                                    />
+                                    <div className="space-y-0.5">
+                                        <Label
+                                            htmlFor="tip-paid-immediately"
+                                            className="cursor-pointer text-xs font-medium"
+                                        >
+                                            انعام در همین شیفت به کارمند پرداخت می‌شود
+                                        </Label>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            اگر تیک نخورد، انعام در آورده‌های شیفت ثبت و تا زمان
+                                            پرداخت به عنوان بدهی انعام نگهداری می‌شود.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
                         {/* Payment Rows */}
                         <div className="space-y-3">
-                            <Label>روش‌های پرداخت</Label>
+                            <Label>روش‌های پرداخت فاکتور</Label>
                             {payments.map((payment) => (
                                 <div key={payment.id} className="space-y-2 rounded-lg border p-3">
                                     <div className="flex flex-wrap items-end gap-2">
@@ -420,11 +562,19 @@ export function PaymentModal({ isOpen, onClose, onComplete, initialCustomer = nu
                                 <span className="font-medium">{formatPrice(totalPaid)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span>باقی‌مانده:</span>
+                                <span>باقی‌مانده فاکتور:</span>
                                 <span className={remainingAmount > 0 ? 'text-destructive font-bold' : 'text-green-600 font-bold'}>
                                     {formatPrice(remainingAmount)}
                                 </span>
                             </div>
+                            {tipAmount > 0 && (
+                                <div className="flex justify-between border-t pt-2 text-sm font-bold">
+                                    <span>مجموع دریافتی از مشتری (با انعام):</span>
+                                    <span className="text-amber-700">
+                                        {formatPrice(totalAmount + tipAmount)} تومان
+                                    </span>
+                                </div>
+                            )}
                         </div>
                     </div>
 
