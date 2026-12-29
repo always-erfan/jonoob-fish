@@ -1,4 +1,4 @@
-name: CI Pipeline
+name: CI/CD Pipeline
 
 on:
   push:
@@ -46,32 +46,10 @@ jobs:
           name: coverage-report
           path: coverage/
 
-  build-desktop:
+  build-windows:
     needs: build-and-test
     if: github.event_name == 'push'
-    runs-on: ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-latest
-            artifact_name: desktop-windows
-            build_args: --win
-            artifact_paths: |
-              dist/*.exe
-              dist/*.exe.blockmap
-          - platform: ubuntu-latest
-            artifact_name: desktop-linux
-            build_args: --linux AppImage deb
-            artifact_paths: |
-              dist/*.AppImage
-              dist/*.deb
-          - platform: macos-latest
-            artifact_name: desktop-macos
-            build_args: --mac
-            artifact_paths: |
-              dist/*.dmg
-              dist/*.zip
+    runs-on: windows-latest
 
     steps:
       - name: Checkout repository
@@ -86,32 +64,34 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build application
-        run: npm run build
-
-      - name: Package desktop app
-        run: npx electron-builder ${{ matrix.build_args }} --publish never
+      - name: Build Windows installer
+        run: npm run build:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Upload desktop artifacts
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.artifact_paths }}
+          name: desktop-windows
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
           if-no-files-found: error
 
   publish-release:
-    needs: build-desktop
+    needs: build-windows
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download desktop artifacts
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
+          name: desktop-windows
           path: release-assets
-          merge-multiple: true
 
       - name: List release assets
         run: ls -la release-assets
@@ -119,6 +99,7 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
@@ -131,6 +112,6 @@ jobs:
           fi
           gh release create "$TAG" release-assets/* \
             --target "$GITHUB_SHA" \
-            --title "Desktop build: ${TAG}" \
-            --notes "Desktop application build from ${GITHUB_SHA} on ${GITHUB_REF_NAME}." \
+            --title "Windows build: ${TAG}" \
+            --notes "Windows desktop application build from ${GITHUB_SHA} on ${GITHUB_REF_NAME}." \
             $PRERELEASE
