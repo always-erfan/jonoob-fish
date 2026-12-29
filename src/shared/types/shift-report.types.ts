@@ -163,6 +163,13 @@ export interface ShiftReport {
     total_quantity: number
     total_sales: number
   }>
+  non_weighted_sales_items: Array<{
+    product_id: number
+    product_name: string
+    unit: string
+    total_quantity: number
+    total_sales: number
+  }>
   credit_sales_items: Array<{
     invoice_id: number
     invoice_number: string

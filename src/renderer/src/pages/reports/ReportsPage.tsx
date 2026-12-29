@@ -44,6 +44,22 @@ export default function ReportsPage() {
     const [actualCash, setActualCash] = useState<string>('')
     const [isLoading, setIsLoading] = useState(false)
     const [isExportingPdf, setIsExportingPdf] = useState(false)
+    const [printerName, setPrinterName] = useState(() => {
+        try {
+            return localStorage.getItem('shift-report-printer-name') ?? ''
+        } catch {
+            return ''
+        }
+    })
+
+    const handlePrinterNameChange = (value: string) => {
+        setPrinterName(value)
+        try {
+            localStorage.setItem('shift-report-printer-name', value)
+        } catch {
+            // ignore storage errors
+        }
+    }
 
     useEffect(() => {
         loadShifts()
@@ -194,7 +210,20 @@ export default function ReportsPage() {
                         <p className="text-muted-foreground">مشاهده و چاپ گزارش‌های شیفت</p>
                     </div>
                     {report && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <label
+                                htmlFor="printer-name"
+                                className="whitespace-nowrap text-sm text-muted-foreground"
+                            >
+                                نام چاپ‌کننده:
+                            </label>
+                            <Input
+                                id="printer-name"
+                                value={printerName}
+                                onChange={(e) => handlePrinterNameChange(e.target.value)}
+                                placeholder="نام خود را وارد کنید"
+                                className="w-44 bg-white"
+                            />
                             <Button
                                 variant="outline"
                                 onClick={handleExportPdf}
@@ -597,7 +626,9 @@ export default function ReportsPage() {
             </div>
 
             {/* ===== Print-only form ===== */}
-            {report && !isLoading && <PrintReport report={report} />}
+            {report && !isLoading && (
+                <PrintReport report={report} printerName={printerName} />
+            )}
 
         </div>
     )

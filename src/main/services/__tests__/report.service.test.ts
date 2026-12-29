@@ -331,6 +331,16 @@ describe('ReportService.calculateScaleBreakdown', () => {
       amount: 20000
     })
     expect(report.credit_sales_items).toEqual([])
+
+    expect(report.non_weighted_sales_items).toEqual([
+      {
+        product_id: pieceProductId,
+        product_name: 'نان',
+        unit: 'piece',
+        total_quantity: 1,
+        total_sales: 50000
+      }
+    ])
   })
 
   it('deducts weighted voided invoices without double counting cash', () => {

@@ -4,6 +4,11 @@ import { formatJalali } from '@/libs/jalali'
 const formatNumber = (value: number) =>
     new Intl.NumberFormat('fa-IR').format(Math.round(value))
 
+const formatQuantity = (value: number) =>
+    new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(value)
+
+const unitLabel = (unit: string) => (unit === 'package' ? 'بسته' : 'عدد')
+
 const persianDigits = (value: string | number) =>
     String(value).replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
 
@@ -50,7 +55,13 @@ function classifyBankCard(bankName: string, holderName?: string | null): CardRow
     return 'ملت'
 }
 
-export function PrintReport({ report }: { report: ShiftReport }) {
+export function PrintReport({
+    report,
+    printerName
+}: {
+    report: ShiftReport
+    printerName?: string
+}) {
     const sb = report.scale_breakdown
     const additions = sb.additions
     const deductions = sb.deductions
@@ -64,6 +75,11 @@ export function PrintReport({ report }: { report: ShiftReport }) {
     const creditRows = (report.credit_sales_items ?? []).slice(0, 13)
     const settlementRows = (report.settlements?.payments ?? []).slice(0, 13)
     const expenseRows = (report.expense_items ?? []).slice(0, 6)
+    const nonWeightedItems = report.non_weighted_sales_items ?? []
+    const nonWeightedTotal = nonWeightedItems.reduce(
+        (sum, item) => sum + item.total_sales,
+        0
+    )
 
     const cardTotals: Record<CardRowLabel, number> = {
         ملت: 0,
@@ -308,9 +324,6 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                 .report-daily .rd-data-last > td:nth-child(n + 5) {
                     border-bottom: 1.5pt solid #000000 !important;
                 }
-                .report-daily .rd-c4box {
-                    border: 1.5pt solid #000000 !important;
-                }
                 .report-daily .rd-c6strip {
                     border-left: 1.5pt solid #000000 !important;
                     border-right: 1.5pt solid #000000 !important;
@@ -318,14 +331,63 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                 .report-daily .rd-c6strip-top {
                     border-top: 1.5pt solid #000000 !important;
                 }
-                .report-daily .rd-r17-row > td:nth-child(-n + 4) {
-                    border-bottom: 1.5pt solid #000000 !important;
+                .report-daily .rd-nonweighted-box {
+                    padding: 1.2mm 1.5mm !important;
+                    vertical-align: top !important;
+                    text-align: right !important;
+                    white-space: normal !important;
+                    overflow: visible !important;
+                    text-overflow: clip !important;
                 }
-                .report-daily .rd-lower-box-top {
-                    border-top: 1.5pt solid #000000 !important;
+                .report-daily .rd-nonweighted-title {
+                    margin-bottom: 0.7mm;
+                    padding-bottom: 0.7mm;
+                    border-bottom: 0.75pt solid #000000;
+                    font-size: 8.5pt;
+                    font-weight: 700;
+                    text-align: center;
                 }
-                .report-daily .rd-lower-box-end {
-                    border-bottom: 1.5pt solid #000000 !important;
+                .report-daily .rd-nw-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    table-layout: fixed;
+                    font-size: 7.5pt;
+                    line-height: 1.3;
+                }
+                .report-daily .rd-nw-table th,
+                .report-daily .rd-nw-table td {
+                    border: 0 !important;
+                    padding: 0.4mm 0.6mm !important;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    vertical-align: middle;
+                }
+                .report-daily .rd-nw-table thead th {
+                    border-bottom: 0.5pt solid #000000 !important;
+                    font-weight: 600;
+                }
+                .report-daily .rd-nw-table tbody tr + tr td {
+                    border-top: 0.35pt dotted #777777 !important;
+                }
+                .report-daily .rd-nw-table tfoot td {
+                    border-top: 0.75pt solid #000000 !important;
+                    padding-top: 0.8mm !important;
+                    font-weight: 700;
+                }
+                .report-daily .rd-nw-name {
+                    text-align: right !important;
+                }
+                .report-daily .rd-nw-qty {
+                    text-align: center !important;
+                }
+                .report-daily .rd-nw-amount {
+                    text-align: left !important;
+                    font-variant-numeric: tabular-nums;
+                }
+                .report-daily .rd-nw-empty {
+                    color: #555555;
+                    text-align: center !important;
                 }
                 .report-daily .rd-ledger-thick {
                     border-top: 1.5pt solid #000000 !important;
@@ -461,7 +523,7 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                         <span className="rd-checkbox">{!isMorning ? '✓' : ''}</span>
                         <span>شیفت:</span>
                         <span className="rd-header-value rd-header-shift">
-                            {report.user_name || shiftTitle}
+                            {printerName?.trim() || report.user_name || shiftTitle}
                         </span>
                     </div>
                     <div className="rd-brand">ماهی و میگو تازه جنوب</div>
@@ -530,21 +592,63 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                         })}
 
                         <tr className="rd-r454">
-                            <td />
-                            <td />
-                            <td />
-                            <td />
-                            <td colSpan={2} rowSpan={3} className="rd-c4box" />
+                            <td colSpan={6} rowSpan={15} className="rd-nonweighted-box">
+                                <div className="rd-nonweighted-title">اجناس بدون وزن</div>
+                                <table className="rd-nw-table">
+                                    <colgroup>
+                                        <col style={{ width: '52%' }} />
+                                        <col style={{ width: '16%' }} />
+                                        <col style={{ width: '32%' }} />
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th className="rd-nw-name">نام کالا</th>
+                                            <th className="rd-nw-qty">تعداد</th>
+                                            <th className="rd-nw-amount">مبلغ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {nonWeightedItems.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={3} className="rd-nw-empty">
+                                                    موردی ثبت نشده
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            nonWeightedItems.map((item) => (
+                                                <tr key={item.product_id}>
+                                                    <td className="rd-nw-name">
+                                                        {item.product_name}
+                                                    </td>
+                                                    <td className="rd-nw-qty">
+                                                        {formatQuantity(item.total_quantity)}{' '}
+                                                        {unitLabel(item.unit)}
+                                                    </td>
+                                                    <td className="rd-nw-amount">
+                                                        {formatNumber(item.total_sales)}
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td colSpan={2} className="rd-nw-name">
+                                                جمع
+                                            </td>
+                                            <td className="rd-nw-amount">
+                                                {formatNumber(nonWeightedTotal)}
+                                            </td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </td>
                             <td rowSpan={13} className="rd-c6strip rd-c6strip-top" />
                             <td colSpan={5} className="rd-ledger rd-ledger-thick">
                                 <LedgerLine label="وجه نقد" value={formatNumber(cashReceived)} />
                             </td>
                         </tr>
                         <tr className="rd-r454">
-                            <td />
-                            <td />
-                            <td />
-                            <td />
                             <td colSpan={2} className="rd-ledger rd-ledger-thick rd-ledger-split">
                                 <LedgerLine label="چک" value={formatNumber(generalCheckTotal)} />
                             </td>
@@ -555,11 +659,7 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                                 />
                             </td>
                         </tr>
-                        <tr className="rd-r454 rd-r17-row">
-                            <td />
-                            <td />
-                            <td />
-                            <td />
+                        <tr className="rd-r454">
                             <td colSpan={5} className="rd-ledger rd-ledger-thick">
                                 <LedgerLine
                                     label="پرینت ترازو"
@@ -568,7 +668,6 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                             </td>
                         </tr>
                         <tr className="rd-r454">
-                            <td colSpan={6} rowSpan={4} className="rd-lower-box-top" />
                             <td colSpan={5} className="rd-ledger">
                                 <LedgerLine label="کارت خوان" value={formatNumber(cardReaderTotal)} />
                             </td>
@@ -595,7 +694,6 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                             </td>
                         </tr>
                         <tr className="rd-r454">
-                            <td colSpan={6} />
                             <td colSpan={5} className="rd-ledger">
                                 <LedgerLine
                                     label="تخفیف"
@@ -604,7 +702,6 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                             </td>
                         </tr>
                         <tr className="rd-r646">
-                            <td colSpan={6} rowSpan={6} className="rd-lower-box-end" />
                             <td colSpan={5} className="rd-ledger rd-ledger-bottom">
                                 <LedgerLine label="بن" value={formatNumber(0)} />
                             </td>
@@ -659,9 +756,7 @@ export function PrintReport({ report }: { report: ShiftReport }) {
                                 </div>
                             </td>
                         </tr>
-                        <tr className="rd-r600">
-                            <td colSpan={6} className="rd-lower-box-top" />
-                        </tr>
+                        <tr className="rd-r600" />
                     </tbody>
                 </table>
             </div>

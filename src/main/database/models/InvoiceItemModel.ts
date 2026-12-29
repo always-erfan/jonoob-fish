@@ -154,4 +154,39 @@ export class InvoiceItemModel extends BaseModel {
       non_weighted_net: result?.non_weighted_net ?? 0
     }
   }
+
+  getNonWeightedSalesItemsByShift(shiftId: number): Array<{
+    product_id: number
+    product_name: string
+    unit: string
+    total_quantity: number
+    total_sales: number
+  }> {
+    return this._rawQuery<{
+      product_id: number
+      product_name: string
+      unit: string
+      total_quantity: number
+      total_sales: number
+    }>(
+      `
+      SELECT
+        ii.product_id,
+        ii.product_name,
+        LOWER(COALESCE(p.unit, 'piece')) as unit,
+        SUM(ii.quantity) as total_quantity,
+        SUM(ii.total) as total_sales
+      FROM invoice_items ii
+      JOIN invoices i ON ii.invoice_id = i.id
+      LEFT JOIN products p ON ii.product_id = p.id
+      WHERE i.shift_id = ?
+        AND i.status = 'completed'
+        AND COALESCE(i.sale_type, 'normal') = 'normal'
+        AND LOWER(COALESCE(p.unit, 'piece')) NOT IN ('kg', 'gram')
+      GROUP BY ii.product_id, ii.product_name, LOWER(COALESCE(p.unit, 'piece'))
+      ORDER BY total_sales DESC, ii.product_name ASC
+      `,
+      [shiftId]
+    )
+  }
 }

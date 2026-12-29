@@ -239,6 +239,9 @@ export class ReportService {
       )
       const salesByProductResult = this.getShiftSalesByProduct(input.shift_id)
       const salesByProduct = salesByProductResult.success ? salesByProductResult.data : []
+      const nonWeightedSalesItems = models.invoiceItem!.getNonWeightedSalesItemsByShift(
+        input.shift_id
+      )
 
       const creditSalesItems = completedInvoices.flatMap((invoice) => {
         const invoicePayments = paymentsByInvoice.get(invoice.id!) ?? []
@@ -288,6 +291,7 @@ export class ReportService {
         },
         // @ts-expect-error
         sales_by_product: salesByProduct,
+        non_weighted_sales_items: nonWeightedSalesItems,
         payment_summary: {
           cash: { method: 'cash', total: cashTotal, count: cashPayments.length },
           card: { method: 'card', total: cardTotal, count: cardPayments.length },
