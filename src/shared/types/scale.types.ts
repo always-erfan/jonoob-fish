@@ -12,6 +12,13 @@ export interface ScaleConfig {
   baudRate: number
 }
 
+export interface ScalePortInfo {
+  path: string
+  manufacturer?: string
+  vendorId?: string
+  productId?: string
+}
+
 export interface ScaleWeightData {
   weight: number
   stable: boolean

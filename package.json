@@ -1,6 +1,6 @@
 {
   "name": "jonoob-fish",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mahy Jonoub POS System - Electron, React & TypeScript",
   "main": "./out/main/index.js",
   "author": "always-erfan",

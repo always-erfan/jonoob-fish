@@ -92,7 +92,7 @@ export type {
   GenerateShiftReportInput
 } from './shift-report.types'
 
-export type { ScaleStatus, ScaleConfig, ScaleWeightData } from './scale.types'
+export type { ScaleStatus, ScaleConfig, ScalePortInfo, ScaleWeightData } from './scale.types'
 
 export type {
   CustomerTransaction,
